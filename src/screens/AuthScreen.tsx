@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import { t } from '../i18n'
 import * as Repo from '../data/repo'
 import { Field, LanguageSwitcher } from '../ui/components'
-import { Icon, WbTwilight } from '../ui/icons'
+import { ChevronRight, FamilyRestroom, Icon, WbTwilight } from '../ui/icons'
 import { FamilyStatusScreen } from './CommunityScreens'
 
 export function AuthScreen() {
@@ -32,30 +32,39 @@ export function AuthScreen() {
 
   return (
     <div class="auth-bg">
-      <div style={{ alignSelf: 'flex-end' }}><LanguageSwitcher /></div>
-      <div style={{ height: 32 }} />
-      <Icon path={WbTwilight} size={56} color="var(--secondary)" />
-      <div class="primary semibold" style={{ fontSize: 28 }}>{t('app_name')}</div>
-      <div class="muted tc">{t('tagline')}</div>
-      <div style={{ height: 28 }} />
-      <form class="card col gap12" style={{ maxWidth: 440, borderRadius: 24, padding: 20 }} onSubmit={submit}>
-        <div class="title-l">{t(signUp ? 'sign_up' : 'sign_in')}</div>
-        {signUp && <Field label={t('full_name')} value={name} onInput={setName} autocomplete="name" capitalize="words" />}
-        <Field label={t('email')} value={email} onInput={setEmail} type="email" inputMode="email" autocomplete="email" capitalize="none" />
-        <Field label={t('password')} value={password} onInput={setPassword} type="password"
-          autocomplete={signUp ? 'new-password' : 'current-password'} help={signUp ? t('password_hint') : undefined} />
-        {message && <div class="secondary body-s">{message}</div>}
-        <button class="btn block" type="submit" disabled={!valid || busy}>
-          {busy ? <span class="spinner small" /> : t(signUp ? 'sign_up' : 'sign_in')}
+      <div class="auth-lang"><LanguageSwitcher /></div>
+      <div class="auth-inner">
+        <div class="auth-logo"><Icon path={WbTwilight} size={48} color="var(--secondary)" /></div>
+        <div class="auth-title">{t('app_name')}</div>
+        <div class="auth-ar quran" dir="rtl">{t('app_name_ar')}</div>
+        <div class="muted tc body-m" style={{ marginTop: 6 }}>{t('tagline')}</div>
+
+        <form class="auth-card" onSubmit={submit}>
+          <div class="title-l bold">{t(signUp ? 'sign_up' : 'sign_in')}</div>
+          {signUp && <Field label={t('full_name')} value={name} onInput={setName} autocomplete="name" capitalize="words" />}
+          <Field label={t('email')} value={email} onInput={setEmail} type="email" inputMode="email" autocomplete="email" capitalize="none" />
+          <Field label={t('password')} value={password} onInput={setPassword} type="password"
+            autocomplete={signUp ? 'new-password' : 'current-password'} help={signUp ? t('password_hint') : undefined} />
+          {message && <div class="auth-msg">{message}</div>}
+          <button class="btn block" type="submit" disabled={!valid || busy}>
+            {busy ? <span class="spinner small light" /> : t(signUp ? 'sign_up' : 'sign_in')}
+          </button>
+          <button type="button" class="btn text" onClick={() => { setSignUp(!signUp); setMessage(null) }}>
+            {t(signUp ? 'have_account' : 'no_account')}
+          </button>
+        </form>
+
+        <button class="auth-family" onClick={() => setFamily(true)}>
+          <span class="navrow-icon"><Icon path={FamilyRestroom} size={22} /></span>
+          <span class="grow col">
+            <span class="semibold">{t('check_child_status')}</span>
+            <span class="body-s muted">{t('family_status_sub')}</span>
+          </span>
+          <Icon path={ChevronRight} color="var(--outline)" />
         </button>
-        <button type="button" class="btn text" onClick={() => { setSignUp(!signUp); setMessage(null) }}>
-          {t(signUp ? 'have_account' : 'no_account')}
-        </button>
-      </form>
-      <div style={{ height: 16 }} />
-      <button class="btn outlined block" style={{ maxWidth: 440 }} onClick={() => setFamily(true)}>{t('check_child_status')}</button>
-      <div style={{ height: 24 }} />
-      <div class="muted arabic tc" style={{ fontSize: 18 }} dir="rtl">{t('bismillah')}</div>
+
+        <div class="auth-bismillah quran" dir="rtl">{t('bismillah')}</div>
+      </div>
     </div>
   )
 }
