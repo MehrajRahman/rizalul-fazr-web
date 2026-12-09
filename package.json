@@ -1,0 +1,26 @@
+{
+  "name": "rizalul-fajr-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/strings.mjs && tsc --noEmit && vite build",
+    "strings": "node scripts/strings.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@litertjs/core": "^2.6.0",
+    "@mdi/js": "^7.4.47",
+    "@mediapipe/tasks-vision": "^1.3.0",
+    "@preact/signals": "^2.11.4",
+    "@supabase/supabase-js": "^2.120.0",
+    "adhan": "^4.4.6",
+    "preact": "^10.29.8"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "typescript": "~5.9",
+    "vite": "^8.4.2"
+  }
+}
