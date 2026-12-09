@@ -34,6 +34,7 @@ export function AuthScreen() {
     <div class="auth-bg">
       <div class="auth-lang"><LanguageSwitcher /></div>
       <div class="auth-inner">
+        <div class="auth-bismillah quran" dir="rtl">{t('bismillah')}</div>
         <div class="auth-logo"><Icon path={WbTwilight} size={48} color="var(--secondary)" /></div>
         <div class="auth-title">{t('app_name')}</div>
         <div class="auth-ar quran" dir="rtl">{t('app_name_ar')}</div>
@@ -49,8 +50,8 @@ export function AuthScreen() {
           <button class="btn block" type="submit" disabled={!valid || busy}>
             {busy ? <span class="spinner small light" /> : t(signUp ? 'sign_up' : 'sign_in')}
           </button>
-          <button type="button" class="btn text" onClick={() => { setSignUp(!signUp); setMessage(null) }}>
-            {t(signUp ? 'have_account' : 'no_account')}
+          <button type="button" class="btn text auth-link" onClick={() => { setSignUp(!signUp); setMessage(null) }}>
+            <span>{t(signUp ? 'have_account' : 'no_account')}</span>
           </button>
         </form>
 
@@ -60,10 +61,13 @@ export function AuthScreen() {
             <span class="semibold">{t('check_child_status')}</span>
             <span class="body-s muted">{t('family_status_sub')}</span>
           </span>
-          <Icon path={ChevronRight} color="var(--outline)" />
+          <Icon path={ChevronRight} color="var(--outline)" class="chev" />
         </button>
 
-        <div class="auth-bismillah quran" dir="rtl">{t('bismillah')}</div>
+        <div class="auth-verse">
+          <div class="ar quran" dir="rtl">إِنَّ قُرْءَانَ ٱلْفَجْرِ كَانَ مَشْهُودًا</div>
+          <div class="tr">{t('fajr_verse')}</div>
+        </div>
       </div>
     </div>
   )

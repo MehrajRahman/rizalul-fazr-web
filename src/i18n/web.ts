@@ -9,6 +9,7 @@ export const WEB_EN = {
   install_ios: 'In Safari tap Share, then “Add to Home Screen”.',
   update_ready: 'A new version is ready.',
   reload: 'Reload',
+  fajr_verse: '“Indeed, the recitation at dawn is ever witnessed.” — Al-Isra 17:78',
 } as const
 
 export const WEB_BN: Partial<Record<keyof typeof WEB_EN, string>> = {
@@ -21,4 +22,5 @@ export const WEB_BN: Partial<Record<keyof typeof WEB_EN, string>> = {
   install_ios: 'Safari-তে Share চাপুন, তারপর “Add to Home Screen”।',
   update_ready: 'নতুন সংস্করণ এসেছে।',
   reload: 'আবার লোড করুন',
+  fajr_verse: '“নিশ্চয়ই ফজরের কুরআন পাঠ (ফেরেশতাদের) উপস্থিতির সময়।” — সূরা বনী ইসরাঈল ১৭:৭৮',
 }
