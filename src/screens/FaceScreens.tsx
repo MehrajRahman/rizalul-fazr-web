@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { t, type Key } from '../i18n'
 import * as Repo from '../data/repo'
 import { memberNoLabel, serverCheck, type MemberSummary, type ServerCheck } from '../data/models'
-import { average, cosine, matchCode, MIN_BRIGHTNESS, MIN_SHARPNESS, type DetectedFace } from '../face/engine'
+import { average, cosine, matchCode, MIN_BRIGHTNESS, MIN_SHARPNESS, oddPhotos, type DetectedFace } from '../face/engine'
 import { createAnalyzer, type FrameAnalyzer } from '../face/runtime'
 import { act, errorText, toast, useRemote } from '../lib/hooks'
 import { back } from '../lib/router'
@@ -183,7 +183,9 @@ export function FajrLiveScreen({ day }: { day: string }) {
     setState({ k: 'done', name, already: false })
     act(async () => {
       await Repo.setFajr(memberId, day, true, 'face')
-      if (code && m?.face_consent) {
+      // Learn only from a clear match to this same person — never from a weak match or a name picked by search.
+      const match = code ? matchCode(code, enrolled.current) : null
+      if (code && match?.sure && match.memberId === memberId && m?.face_consent) {
         const samples = enrolled.current.get(memberId) ?? []
         // only learn codes that add something new; the database refuses one that looks like someone else — fine.
         if (!samples.some(s => cosine(s, code) > 0.93)) {
@@ -314,7 +316,8 @@ export function MemberSearchDialog({ members, present, onPick, onDismiss }: {
 // Guided face capture — 3 poses × 2 photos, taken automatically.
 // =====================================================================
 const PER_POSE = 2
-const TOTAL = 3 * PER_POSE
+const POSES = 3
+const TOTAL = POSES * PER_POSE
 const STRAIGHT_MAX = 10   // |yaw| below this = looking straight
 const SIDE_MIN = 12       // |yaw| from here = turned enough
 const SIDE_MAX = 32       // beyond this the face is too sideways
@@ -331,16 +334,27 @@ function poseFeedback(pose: number, yaw: number, firstSide: number): Key | null 
   return null
 }
 
-/** Camera + step-by-step instructions; when all photos are taken, [onDone] gets the face codes. */
+/** One registration photo and the head position it was taken for. */
+type Shot = { pose: number; face: DetectedFace }
+/** The first head position that still needs photos (POSES = all done). */
+const nextPose = (shots: Shot[]) => {
+  for (let p = 0; p < POSES; p++) if (shots.filter(s => s.pose === p).length < PER_POSE) return p
+  return POSES
+}
+
+/**
+ * Camera + step-by-step instructions. When all photos are taken they are checked against each other:
+ * photos that do not match the rest must be taken again (only those). When all agree, [onDone] gets the face codes.
+ */
 export function FaceCapture({ useFront, doneLabel, busy, onDone }: {
   useFront: boolean; doneLabel: string; busy: boolean; onDone: (codes: Float32Array[]) => void
 }) {
-  const [samples, setSamples] = useState<DetectedFace[]>([])
+  const [samples, setSamples] = useState<Shot[]>([])
   const [feedback, setFeedback] = useState<Key | null>(null)
   const [flash, setFlash] = useState(false)
   const ref = useRef({ samples, firstSide: 0, last: 0 })
   ref.current.samples = samples
-  const pose = Math.floor(samples.length / PER_POSE)
+  const pose = nextPose(samples)
 
   useEffect(() => {
     if (samples.length === 0) return
@@ -352,34 +366,33 @@ export function FaceCapture({ useFront, doneLabel, busy, onDone }: {
 
   const onFace = (face: DetectedFace | null) => {
     const r = ref.current
-    const p = Math.floor(r.samples.length / PER_POSE)
+    const p = nextPose(r.samples)
     if (r.samples.length >= TOTAL) return
     if (!face) { setFeedback(p === 0 ? 'live_looking' : 'q_too_far'); return }
-    const fb: Key | null = face.brightness < MIN_BRIGHTNESS ? 'q_too_dark'
+    const fb: Key | null = face.crowded ? 'q_one_person' : !face.eyes ? 'q_eyes'
+      : face.brightness < MIN_BRIGHTNESS ? 'q_too_dark'
       : face.sharpness < MIN_SHARPNESS ? 'q_blurry' : poseFeedback(p, face.yaw, r.firstSide)
     setFeedback(fb)
     if (fb) return
     const now = Date.now()
     if (now - r.last < SAMPLE_GAP_MS) { setFeedback('q_hold'); return }
     // Only skip near-identical frames of the same pose.
-    if (r.samples.slice(p * PER_POSE).some(s => cosine(s.embedding, face.embedding) > 0.985)) { setFeedback('q_move_a_bit'); return }
+    if (r.samples.some(s => s.pose === p && cosine(s.face.embedding, face.embedding) > 0.985)) { setFeedback('q_move_a_bit'); return }
     r.last = now
     if (p === 1 && r.firstSide === 0) r.firstSide = Math.sign(face.yaw)
-    const next = [...r.samples, face]
+    const next = [...r.samples, { pose: p, face }]
     r.samples = next
     setSamples(next)
   }
 
+  const restart = () => { ref.current.firstSide = 0; setFeedback(null); setSamples([]) }
   if (samples.length >= TOTAL) return (
-    <div class="col gap12">
-      <div class="card col center gap8" style={{ background: 'var(--primary-c)' }}>
-        <Icon path={I.CheckCircle} size={40} color="var(--primary)" />
-        <div class="title-m">{t('photos_ready')}</div>
-        <div class="row gap6" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>{samples.map(s => <FaceThumb src={s.thumb} size={44} />)}</div>
-      </div>
-      <button class="btn big block" disabled={busy} onClick={() => onDone(samples.map(s => s.embedding))}>{doneLabel}</button>
-      <button class="btn outlined block" disabled={busy} onClick={() => { ref.current.firstSide = 0; setSamples([]) }}>{t('retake')}</button>
-    </div>
+    <PhotoReview shots={samples} doneLabel={doneLabel} busy={busy} onDone={onDone} onRestart={restart}
+      onRetake={again => {
+        const keep = samples.filter(s => !again.has(s))
+        if (!keep.some(s => s.pose > 0)) ref.current.firstSide = 0
+        setFeedback(null); setSamples(keep)
+      }} />
   )
 
   const hint: Key = pose === 0 ? 'pose_straight' : pose === 1 ? 'pose_side_a' : 'pose_side_b'
@@ -395,6 +408,41 @@ export function FaceCapture({ useFront, doneLabel, busy, onDone }: {
       <div class="tc title-s secondary">{t(feedback ?? 'q_hold')}</div>
       <Meter frac={samples.length / TOTAL} height={6} />
       <div class="body-s muted">{t('enroll_tip')}</div>
+    </div>
+  )
+}
+
+/** Shows the photos, marks the ones that do not match the rest, and lets the organizer mark others by hand. */
+export function PhotoReview({ shots: taken, doneLabel, busy, onDone, onRetake, onRestart }: {
+  shots: Shot[]; doneLabel: string; busy: boolean
+  onDone: (codes: Float32Array[]) => void; onRetake: (again: Set<Shot>) => void; onRestart: () => void
+}) {
+  const [picked, setPicked] = useState<Set<Shot>>(new Set())
+  const shots = [...taken].sort((a, b) => a.pose - b.pose)
+  const odd = new Set([...oddPhotos(shots.map(s => s.face.embedding), shots.map(s => s.pose))].map(i => shots[i]))
+  const again = new Set([...odd, ...picked])
+  const mixed = odd.size > TOTAL / 2   // too many disagree to know which ones are right
+  const toggle = (s: Shot) => setPicked(p => { const n = new Set(p); if (!n.delete(s)) n.add(s); return n })
+  return (
+    <div class="col gap12">
+      <div class="card col center gap12" style={{ background: odd.size ? 'color-mix(in srgb, var(--error) 14%, var(--surface))' : 'var(--primary-c)' }}>
+        <Icon path={odd.size ? I.ErrorOutline : I.CheckCircle} size={40} color={odd.size ? 'var(--error)' : 'var(--primary)'} />
+        <div class="title-m tc">{mixed ? t('photos_mixed') : odd.size ? t('photos_odd', odd.size) : t('photos_ready')}</div>
+        <div class="shots">
+          {shots.map(s => (
+            <button type="button" class={'shot' + (again.has(s) ? ' bad' : '')} disabled={busy || odd.has(s)} aria-pressed={again.has(s)}
+              aria-label={t(again.has(s) ? 'retake_photo' : 'photo_tap_hint')} onClick={() => toggle(s)}>
+              <FaceThumb src={s.face.thumb} size={64} />
+              {again.has(s) && <span><Icon path={I.Close} color="#fff" /></span>}
+            </button>
+          ))}
+        </div>
+        {!mixed && <div class="body-s tc">{t('photo_tap_hint')}</div>}
+      </div>
+      {again.size === 0
+        ? <button class="btn big block" disabled={busy} onClick={() => onDone(shots.map(s => s.face.embedding))}>{doneLabel}</button>
+        : !mixed && <button class="btn big block" disabled={busy} onClick={() => onRetake(again)}>{t('retake_marked', again.size)}</button>}
+      <button class="btn outlined block" disabled={busy} onClick={onRestart}>{t('retake')}</button>
     </div>
   )
 }

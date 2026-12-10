@@ -38,6 +38,10 @@ export type DetectedFace = {
   yaw: number
   brightness: number
   sharpness: number
+  /** both eyes were found (without them the face cannot be lined up properly) */
+  eyes: boolean
+  /** another face of similar size is in the picture */
+  crowded: boolean
 }
 
 export type FaceMatch = { memberId: string | null; score: number; sure: boolean; second: number }
@@ -50,6 +54,10 @@ export const MAYBE = 0.50
 const MARGIN = 0.06
 export const MIN_BRIGHTNESS = 45
 export const MIN_SHARPNESS = 18
+/** A registration photo must match its 2 closest sister photos at least this well (good ones score 0.70+). */
+export const OWN_MIN = 0.60
+/** …and at least one photo from another head position this well, so a pair of bad photos cannot vouch for itself. */
+export const OWN_CROSS_MIN = 0.50
 
 const BLACK = [0, 0, 0] as const
 
@@ -74,6 +82,8 @@ export async function analyzeClosest(
     yaw: face.yaw,
     brightness: bright,
     sharpness: sharp,
+    eyes: face.eyeA != null && face.eyeB != null,
+    crowded: faces.some(f => f !== face && f.right - f.left >= width * 0.6),
   }
 }
 
@@ -201,6 +211,21 @@ export function cosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let s = 0
   for (let i = 0; i < a.length; i++) s += a[i] * b[i]
   return s
+}
+
+/**
+ * Registration check: positions of the photos that do not look like the same person as the others
+ * (bad frame, hidden face, or somebody else). `poses` is the head position of each photo.
+ */
+export function oddPhotos(codes: ArrayLike<number>[], poses: number[]): Set<number> {
+  const odd = new Set<number>()
+  codes.forEach((c, i) => {
+    const sims = codes.map((o, j) => ({ j, s: cosine(c, o) })).filter(x => x.j !== i).sort((a, b) => b.s - a.s)
+    const top = sims.slice(0, 2)
+    const cross = sims.find(x => poses[x.j] !== poses[i])
+    if ((top.length && top.reduce((n, x) => n + x.s, 0) / top.length < OWN_MIN) || (cross && cross.s < OWN_CROSS_MIN)) odd.add(i)
+  })
+  return odd
 }
 
 /** Best member for one face code. Each member's score is the average of their 2 closest samples. */

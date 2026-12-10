@@ -491,7 +491,14 @@ export const EN = {
  "marked_by_at": "by {1} · {2}",
  "attendance_history": "Attendance history",
  "access_level": "Access level",
- "no_attendance_yet": "No attendance recorded yet"
+ "no_attendance_yet": "No attendance recorded yet",
+ "q_one_person": "Only one person in the picture, please",
+ "q_eyes": "Both eyes must be clearly visible",
+ "photos_odd": "Photos that do not match the others: {1}",
+ "photos_mixed": "These photos do not match each other. Start again with one person, in good light.",
+ "photo_tap_hint": "Look at each photo. Tap any that looks wrong to take it again.",
+ "retake_marked": "Retake marked photos ({1})",
+ "retake_photo": "Will be taken again"
 } as const
 
 export const BN: Partial<Record<keyof typeof EN, string>> = {
@@ -981,5 +988,12 @@ export const BN: Partial<Record<keyof typeof EN, string>> = {
  "marked_by_at": "{1} দিয়েছেন · {2}",
  "attendance_history": "হাজিরার ইতিহাস",
  "access_level": "অ্যাক্সেস স্তর",
- "no_attendance_yet": "এখনো কোনো হাজিরা নেই"
+ "no_attendance_yet": "এখনো কোনো হাজিরা নেই",
+ "q_one_person": "ছবিতে শুধু একজন থাকুন",
+ "q_eyes": "দুই চোখ স্পষ্ট দেখা যেতে হবে",
+ "photos_odd": "অন্যগুলোর সাথে মিলছে না এমন ছবি: {1}টি",
+ "photos_mixed": "ছবিগুলো একে অপরের সাথে মিলছে না। একজনকে নিয়ে, ভালো আলোতে আবার শুরু করুন।",
+ "photo_tap_hint": "প্রতিটি ছবি দেখুন। কোনোটি ঠিক না লাগলে চাপ দিন, সেটি আবার নেওয়া হবে।",
+ "retake_marked": "চিহ্নিত ছবি আবার নিন ({1}টি)",
+ "retake_photo": "আবার নেওয়া হবে"
 }
