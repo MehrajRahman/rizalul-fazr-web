@@ -23,7 +23,7 @@ function checkMessage(c: ServerCheck): string {
 
 // =====================================================================
 // Register a Rizalul Fajr participant: details → face → done
-// Every field marked * and the face are required; duplicates are refused by the database.
+// Every field marked * is required. The face can be left for later if it cannot be saved; duplicates are refused by the database.
 // =====================================================================
 export function RegisterParticipantScreen() {
   const [step, setStep] = useState(0)   // 0 details, 1 face, 2 done
@@ -40,26 +40,31 @@ export function RegisterParticipantScreen() {
   const [round, setRound] = useState(0)
   const [dupFace, setDupFace] = useState<ServerCheck | null>(null)
   const [problem, setProblem] = useState<ServerCheck | null>(null)
+  const [lookAlike, setLookAlike] = useState<ServerCheck | null>(null)   // who the refused face looked like
+  const [askNoFace, setAskNoFace] = useState(false)
+  const [withoutFace, setWithoutFace] = useState(false)
   const [result, setResult] = useState<RegisterResult | null>(null)
   // Already registered participants, for an early "same person?" warning while typing.
   const existing = useRemote(() => Repo.participants().catch(() => []))
 
   const reset = () => {
     setName(''); setAge(''); setPhone(''); setGuardian(''); setGuardianPhone(''); setNotes(''); setUsrahId(null); setConsent(false)
-    setResult(null); setStep(0); setRound(r => r + 1); existing.reload(); window.scrollTo(0, 0)
+    setResult(null); setLookAlike(null); setStep(0); setRound(r => r + 1); existing.reload(); window.scrollTo(0, 0)
   }
 
+  /** No faces = register now, add the face later. */
   const submit = async (faces: Float32Array[]) => {
     setBusy(true)
+    const noFaceNote = faces.length ? '' : 'Registered without face' + (lookAlike ? ` (looked like ${memberNoLabel(lookAlike.memberNo)})` : '')
     try {
       const r = await Repo.registerParticipant({
         full_name: name.trim(), age: Number(age) || null, phone: phone.trim() || null,
-        guardian_name: guardian.trim(), guardian_phone: guardianPhone.trim(), usrah_id: usrahId, notes: notes.trim() || null,
+        guardian_name: guardian.trim(), guardian_phone: guardianPhone.trim(), usrah_id: usrahId, notes: [notes.trim(), noFaceNote].filter(Boolean).join('\n') || null,
       }, faces)
-      setResult(r); setStep(2); window.scrollTo(0, 0)
+      setWithoutFace(faces.length === 0); setResult(r); setStep(2); window.scrollTo(0, 0)
     } catch (e) {
       const c = serverCheck(e)
-      if (c?.code === 'DUPLICATE_FACE') setDupFace(c)
+      if (c?.code === 'DUPLICATE_FACE') { setDupFace(c); setLookAlike(c) }
       else if (c) { setProblem(c); setStep(0); setRound(r => r + 1) }
       else toast(errorText(e))
     } finally { setBusy(false) }
@@ -125,6 +130,7 @@ export function RegisterParticipantScreen() {
             <div class="body-s muted">{[ageNum != null ? t('age_n', ageNum) : null, guardian.trim(), guardianPhone.trim()].filter(Boolean).join(' · ')}</div>
           </Card>
           <FaceCapture key={round} useFront={useFront} doneLabel={t('register_now')} busy={busy} onDone={submit} />
+          <button class="btn text block" disabled={busy} onClick={() => setAskNoFace(true)}>{t('register_no_face')}</button>
         </>}
 
         {step === 2 && result && (() => {
@@ -137,6 +143,7 @@ export function RegisterParticipantScreen() {
               </div>
               <div class="title-l">{t('registered_ok')}</div>
               <div class="title-m">{name.trim()}</div>
+              {withoutFace && <div class="body-m" style={{ color: 'var(--error)' }}>{t('no_face_saved')}</div>}
               <div class="big-code">{label}</div>
               <div class="body-s muted">{t('member_no_help')}</div>
               <Card style={{ width: '100%' }}>
@@ -159,6 +166,15 @@ export function RegisterParticipantScreen() {
           if (m) navigate(R.member(m.id))
         }}
         onRetake={() => { setDupFace(null); setRound(r => r + 1) }} />}
+      {askNoFace && (
+        <Dialog title={t('register_no_face')} icon={<Icon path={I.WarningAmber} color="var(--error)" />} onClose={() => setAskNoFace(false)} actions={<>
+          <button class="btn text" onClick={() => setAskNoFace(false)}>{t('cancel')}</button>
+          <button class="btn text" onClick={() => { setAskNoFace(false); submit([]) }}>{t('register_now')}</button>
+        </>}>
+          {lookAlike && <div class="semibold" style={{ color: 'var(--error)', marginBottom: 10 }}>{t('no_face_lookalike', [memberNoLabel(lookAlike.memberNo), lookAlike.name].filter(Boolean).join(' · '))}</div>}
+          {t('no_face_confirm')}
+        </Dialog>
+      )}
       {problem && (
         <Dialog title={t(problem.code === 'DUPLICATE_PERSON' ? 'dup_person_title' : 'check_details')} icon={<Icon path={I.WarningAmber} color="var(--error)" />}
           onClose={() => setProblem(null)} actions={<button class="btn text" onClick={() => setProblem(null)}>{t('ok')}</button>}>

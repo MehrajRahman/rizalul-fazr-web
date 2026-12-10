@@ -201,8 +201,8 @@ a { color: var(--primary); }
 .camera .flash { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .thumb { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex: none; }
 .thumb.s { width: 44px; height: 44px; }
-.shots { display: grid; grid-template-columns: repeat(3, 64px); gap: 12px; }
-.shot { position: relative; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.shots { display: grid; grid-template-columns: repeat(4, 56px); gap: 10px; }
+.shot { position: relative; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .shot:disabled { cursor: default; }
 .shot > span { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; border: 3px solid var(--error); background: color-mix(in srgb, var(--error) 45%, transparent); }
 

@@ -18,6 +18,8 @@ export type RawFace = {
   yaw: number
   /** head tilted sideways */
   roll: number
+  /** head tilted up/down */
+  pitch: number
 }
 
 /** A camera frame: RGBA bytes, upright, not mirrored. */
@@ -42,6 +44,8 @@ export type DetectedFace = {
   eyes: boolean
   /** another face of similar size is in the picture */
   crowded: boolean
+  /** how far the head is tilted up/down (degrees) */
+  pitch: number
 }
 
 export type FaceMatch = { memberId: string | null; score: number; sure: boolean; second: number }
@@ -84,6 +88,7 @@ export async function analyzeClosest(
     sharpness: sharp,
     eyes: face.eyeA != null && face.eyeB != null,
     crowded: faces.some(f => f !== face && f.right - f.left >= width * 0.6),
+    pitch: face.pitch,
   }
 }
 

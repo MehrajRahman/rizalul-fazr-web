@@ -498,7 +498,13 @@ export const EN = {
  "photos_mixed": "These photos do not match each other. Start again with one person, in good light.",
  "photo_tap_hint": "Look at each photo. Tap any that looks wrong to take it again.",
  "retake_marked": "Retake marked photos ({1})",
- "retake_photo": "Will be taken again"
+ "retake_photo": "Will be taken again",
+ "pose_tilt": "Look straight, then slowly raise or lower your chin",
+ "q_tilt_more": "Chin a little more up or down…",
+ "register_no_face": "Register without face",
+ "no_face_confirm": "Use this only if the face cannot be saved. Add it later: open the person and tap “Add face”. Until then, mark them from the checklist or by search.",
+ "no_face_lookalike": "This face looked like {1}. Compare them in person first. If it is the same person, do not register again.",
+ "no_face_saved": "No face saved yet. Add it later from this person’s page."
 } as const
 
 export const BN: Partial<Record<keyof typeof EN, string>> = {
@@ -995,5 +1001,11 @@ export const BN: Partial<Record<keyof typeof EN, string>> = {
  "photos_mixed": "ছবিগুলো একে অপরের সাথে মিলছে না। একজনকে নিয়ে, ভালো আলোতে আবার শুরু করুন।",
  "photo_tap_hint": "প্রতিটি ছবি দেখুন। কোনোটি ঠিক না লাগলে চাপ দিন, সেটি আবার নেওয়া হবে।",
  "retake_marked": "চিহ্নিত ছবি আবার নিন ({1}টি)",
- "retake_photo": "আবার নেওয়া হবে"
+ "retake_photo": "আবার নেওয়া হবে",
+ "pose_tilt": "সোজা তাকিয়ে ধীরে ধীরে থুতনি একটু উপরে বা নিচে নিন",
+ "q_tilt_more": "থুতনি আরেকটু উপরে বা নিচে…",
+ "register_no_face": "চেহারা ছাড়াই নিবন্ধন করুন",
+ "no_face_confirm": "চেহারা সেভ করা না গেলেই শুধু এটি ব্যবহার করুন। পরে যোগ করবেন: সদস্যকে খুলে “চেহারা যোগ করুন” চাপুন। ততদিন তালিকা থেকে বা খুঁজে উপস্থিতি দিন।",
+ "no_face_lookalike": "এই চেহারা {1}-এর মতো মনে হয়েছে। আগে দুজনকে সামনাসামনি মিলিয়ে দেখুন। একই ব্যক্তি হলে আবার নিবন্ধন করবেন না।",
+ "no_face_saved": "এখনো চেহারা যোগ হয়নি। পরে এই সদস্যের পাতা থেকে যোগ করুন।"
 }

@@ -26,7 +26,7 @@ try {
   const face: RawFace = {
     left: Math.min(...lm.map(p => p.x)) * w, right: Math.max(...lm.map(p => p.x)) * w,
     top: Math.min(...lm.map(p => p.y)) * h, bottom: Math.max(...lm.map(p => p.y)) * h,
-    eyeA: { x: lm[468].x * w, y: lm[468].y * h }, eyeB: { x: lm[473].x * w, y: lm[473].y * h }, yaw: 0, roll: 0,
+    eyeA: { x: lm[468].x * w, y: lm[468].y * h }, eyeB: { x: lm[473].x * w, y: lm[473].y * h }, yaw: 0, roll: 0, pitch: 0,
   }
   out.eyes = [face.eyeA, face.eyeB]
   out.box = [face.left, face.top, face.right, face.bottom].map(Math.round)

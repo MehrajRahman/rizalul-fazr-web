@@ -313,20 +313,24 @@ export function MemberSearchDialog({ members, present, onPick, onDismiss }: {
 }
 
 // =====================================================================
-// Guided face capture — 3 poses × 2 photos, taken automatically.
+// Guided face capture — 4 poses × 2 photos, taken automatically.
 // =====================================================================
 const PER_POSE = 2
-const POSES = 3
+const POSES = 4           // straight, one side, other side, chin up or down
 const TOTAL = POSES * PER_POSE
 const STRAIGHT_MAX = 10   // |yaw| below this = looking straight
 const SIDE_MIN = 12       // |yaw| from here = turned enough
 const SIDE_MAX = 32       // beyond this the face is too sideways
+const TILT_MIN = 8        // chin up/down at least this much compared with the straight photos
+const TILT_MAX = 25
+const TILT_YAW_MAX = 15   // and not turned sideways
 const SAMPLE_GAP_MS = 350
 
 /** Feedback for the current frame, or null when the frame can be taken as a sample. */
-function poseFeedback(pose: number, yaw: number, firstSide: number): Key | null {
+function poseFeedback(pose: number, yaw: number, firstSide: number, tilt: number): Key | null {
   const a = Math.abs(yaw)
   if (pose === 0) return a < STRAIGHT_MAX ? null : 'q_look_straight'
+  if (pose === 3) return a > TILT_YAW_MAX ? 'q_look_straight' : tilt < TILT_MIN ? 'q_tilt_more' : tilt > TILT_MAX ? 'q_too_far' : null
   const wanted = pose === 1 ? firstSide : -firstSide   // 0 = either side
   if (wanted !== 0 && a > 4 && Math.sign(yaw) !== wanted) return 'q_other_way'
   if (a < SIDE_MIN) return 'q_more'
@@ -369,9 +373,11 @@ export function FaceCapture({ useFront, doneLabel, busy, onDone }: {
     const p = nextPose(r.samples)
     if (r.samples.length >= TOTAL) return
     if (!face) { setFeedback(p === 0 ? 'live_looking' : 'q_too_far'); return }
+    const straight = r.samples.filter(s => s.pose === 0)
+    const tilt = straight.length ? Math.abs(face.pitch - straight.reduce((n, s) => n + s.face.pitch, 0) / straight.length) : 0
     const fb: Key | null = face.crowded ? 'q_one_person' : !face.eyes ? 'q_eyes'
       : face.brightness < MIN_BRIGHTNESS ? 'q_too_dark'
-      : face.sharpness < MIN_SHARPNESS ? 'q_blurry' : poseFeedback(p, face.yaw, r.firstSide)
+      : face.sharpness < MIN_SHARPNESS ? 'q_blurry' : poseFeedback(p, face.yaw, r.firstSide, tilt)
     setFeedback(fb)
     if (fb) return
     const now = Date.now()
@@ -390,18 +396,18 @@ export function FaceCapture({ useFront, doneLabel, busy, onDone }: {
     <PhotoReview shots={samples} doneLabel={doneLabel} busy={busy} onDone={onDone} onRestart={restart}
       onRetake={again => {
         const keep = samples.filter(s => !again.has(s))
-        if (!keep.some(s => s.pose > 0)) ref.current.firstSide = 0
+        if (!keep.some(s => s.pose === 1 || s.pose === 2)) ref.current.firstSide = 0
         setFeedback(null); setSamples(keep)
       }} />
   )
 
-  const hint: Key = pose === 0 ? 'pose_straight' : pose === 1 ? 'pose_side_a' : 'pose_side_b'
+  const hint: Key = pose === 0 ? 'pose_straight' : pose === 1 ? 'pose_side_a' : pose === 2 ? 'pose_side_b' : 'pose_tilt'
   return (
     <div class="col gap12">
       <div class="row center jcenter">
-        {[0, 1, 2].map(i => <span class={'stepper-dot' + (i === pose ? ' wide' : '') + (i <= pose ? ' on' : '')} />)}
+        {Array.from({ length: POSES }, (_, i) => <span class={'stepper-dot' + (i === pose ? ' wide' : '') + (i <= pose ? ' on' : '')} />)}
       </div>
-      <div class="tc label-l muted">{t('pose_step', pose + 1, 3)}</div>
+      <div class="tc label-l muted">{t('pose_step', pose + 1, POSES)}</div>
       <div class="tc title-m primary">{t(hint)}</div>
       <CameraBox useFront={useFront} minFraction={0.18} maxYaw={40} onFace={onFace}
         overlay={flash && <div class="flash"><Icon path={I.CheckCircle} size={72} color="rgba(255,255,255,.9)" /></div>} />
@@ -432,7 +438,7 @@ export function PhotoReview({ shots: taken, doneLabel, busy, onDone, onRetake, o
           {shots.map(s => (
             <button type="button" class={'shot' + (again.has(s) ? ' bad' : '')} disabled={busy || odd.has(s)} aria-pressed={again.has(s)}
               aria-label={t(again.has(s) ? 'retake_photo' : 'photo_tap_hint')} onClick={() => toggle(s)}>
-              <FaceThumb src={s.face.thumb} size={64} />
+              <FaceThumb src={s.face.thumb} size={56} />
               {again.has(s) && <span><Icon path={I.Close} color="#fff" /></span>}
             </button>
           ))}

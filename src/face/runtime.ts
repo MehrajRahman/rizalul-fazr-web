@@ -59,13 +59,14 @@ export function loadFaceModel(): Promise<FaceModel> {
 }
 
 /** Head angles (degrees) from MediaPipe's face transformation matrix (column-major 4×4). */
-function angles(m: number[] | undefined): { yaw: number; roll: number } {
-  if (!m || m.length < 16) return { yaw: 0, roll: 0 }
+function angles(m: number[] | undefined): { yaw: number; roll: number; pitch: number } {
+  if (!m || m.length < 16) return { yaw: 0, roll: 0, pitch: 0 }
   const r00 = m[0], r10 = m[1], r20 = m[2]
   const deg = 180 / Math.PI
   return {
     yaw: Math.asin(Math.max(-1, Math.min(1, -r20))) * deg,
     roll: Math.atan2(r10, r00) * deg,
+    pitch: Math.atan2(m[6], m[10]) * deg,
   }
 }
 
@@ -99,12 +100,12 @@ export async function createAnalyzer(): Promise<FrameAnalyzer> {
         let minX = 1, minY = 1, maxX = 0, maxY = 0
         for (const p of lm) { if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x; if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y }
         const a = lm[IRIS_A], b = lm[IRIS_B]
-        const { yaw, roll } = angles(res.facialTransformationMatrixes?.[i]?.data)
+        const { yaw, roll, pitch } = angles(res.facialTransformationMatrixes?.[i]?.data)
         return {
           left: minX * w, right: maxX * w, top: minY * h, bottom: maxY * h,
           eyeA: a ? { x: a.x * w, y: a.y * h } : null,
           eyeB: b ? { x: b.x * w, y: b.y * h } : null,
-          yaw, roll,
+          yaw, roll, pitch,
         }
       })
       if (faces.length === 0) return null
