@@ -15,6 +15,9 @@ export const staff = computed(() => isStaff(profile.value))
 export const poster = computed(() => canPost(profile.value))
 export const superAdmin = computed(() => isSuper(profile.value))
 
+/** Until when I can still mark [day] after closing time. Only the super admin can; null for everyone else. */
+export const lateUntil = (day: string) => (superAdmin.value ? Repo.fajrLateUntil(day) : Promise.resolve(null))
+
 export async function refresh() {
   loadError.value = null
   try {

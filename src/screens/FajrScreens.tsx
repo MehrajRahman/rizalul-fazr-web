@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import { lang, t } from '../i18n'
 import * as Repo from '../data/repo'
 import { memberNoLabel, usrahName, type Campaign, type FajrMark } from '../data/models'
-import { profile, usrah } from '../data/store'
+import { lateUntil, profile, superAdmin, usrah } from '../data/store'
 import { act, toast, useNow, useRemote } from '../lib/hooks'
 import { back, navigate, R } from '../lib/router'
 import { addDays, fmtD, fmtDate, fmtTime, fmtTimeD, isoDay, parseDay } from '../lib/time'
@@ -21,6 +21,7 @@ export function FajrSheetScreen() {
   const days = useRemote(() => Repo.fajrDays(14))
   const day = selected ?? days.value?.[0]?.day ?? null
   const win = useRemote(() => (day ? Repo.fajrWindow(day).catch(() => null) : Promise.resolve(null)), [day])
+  const late = useRemote(() => (day ? lateUntil(day) : Promise.resolve(null)), [day, superAdmin.value])
   const sheet = useRemote(async () => {
     if (!day) return []
     const [members, rows] = await Promise.all([Repo.participants(), Repo.fajrMarks(day)])
@@ -32,7 +33,9 @@ export function FajrSheetScreen() {
 
   const w = win.value
   const opens = w ? new Date(w.opens) : null, closes = w ? new Date(w.closes) : null
-  const isOpen = !!opens && !!closes && now >= opens && now <= closes
+  const lateEnd = late.value ? new Date(late.value) : null
+  const isLate = !!closes && !!lateEnd && now > closes && now < lateEnd      // super admin only, same day
+  const isOpen = isLate || (!!opens && !!closes && now >= opens && now <= closes)
 
   const toggle = (memberId: string) => {
     if (!day) return
@@ -55,7 +58,8 @@ export function FajrSheetScreen() {
         <ChipRow>{list.map(fd => <Chip selected={fd.day === day} onClick={() => setSelected(fd.day)}>{fmtD(fd.day, { weekday: 'short', day: 'numeric', month: 'short' })}</Chip>)}</ChipRow>
         {day && <>
           {opens && closes && (() => {
-            const [msg, color] = isOpen ? [t('window_open', fmtTimeD(closes)), 'var(--primary)']
+            const [msg, color] = isLate ? [t('late_open'), 'var(--secondary)']
+              : isOpen ? [t('window_open', fmtTimeD(closes)), 'var(--primary)']
               : now < opens ? [t('window_not_yet', fmtTimeD(opens)), 'var(--secondary)']
                 : [t('window_closed', fmtTimeD(closes)), 'var(--error)']
             return (
@@ -63,7 +67,7 @@ export function FajrSheetScreen() {
                 <Icon path={isOpen ? I.CheckCircle : I.HourglassEmpty} color={color} />
                 <div class="col">
                   <span class="semibold" style={{ color }}>{msg}</span>
-                  <span class="body-s muted">{t('window_times', fmtTimeD(opens), fmtTimeD(closes))}</span>
+                  <span class="body-s muted">{t('attendance_times', fmtTimeD(opens), fmtTimeD(closes))}</span>
                 </div>
               </div>
             )

@@ -4,6 +4,7 @@ import * as Repo from '../data/repo'
 import { memberNoLabel, serverCheck, type MemberSummary, type ServerCheck } from '../data/models'
 import { average, cosine, matchCode, MIN_BRIGHTNESS, MIN_SHARPNESS, oddPhotos, type DetectedFace } from '../face/engine'
 import { createAnalyzer, type FrameAnalyzer } from '../face/runtime'
+import { lateUntil, superAdmin } from '../data/store'
 import { act, errorText, toast, useRemote } from '../lib/hooks'
 import { back } from '../lib/router'
 import { Dialog, Field, Meter, RemoteContent, Screen, SwitchRow } from '../ui/components'
@@ -141,8 +142,8 @@ export function FajrLiveScreen({ day }: { day: string }) {
   autoRef.current = autoConfirm
 
   const data = useRemote(async () => {
-    const [members, faces, already, win] = await Promise.all([
-      Repo.participants(), Repo.allFaces(), Repo.fajrOn(day).then(r => r.map(x => x.member_id)), Repo.fajrWindow(day).catch(() => null),
+    const [members, faces, already, win, late] = await Promise.all([
+      Repo.participants(), Repo.allFaces(), Repo.fajrOn(day).then(r => r.map(x => x.member_id)), Repo.fajrWindow(day).catch(() => null), lateUntil(day),
     ])
     setPresent(new Set(already))
     const map = new Map<string, Float32Array[]>()
@@ -152,10 +153,12 @@ export function FajrLiveScreen({ day }: { day: string }) {
       map.set(f.member_id, l)
     }
     enrolled.current = map
-    const closes = win?.is_open ? new Date(win.closes) : null
-    setClosed(closes == null)
-    return { members, byId: new Map(members.map(m => [m.id, m])), closes }
-  }, [day])
+    // The super admin can go on after closing time, until midnight of the same day.
+    const started = !!win && new Date() >= new Date(win.opens)
+    const closes = started && late ? new Date(late) : win?.is_open ? new Date(win.closes) : null
+    setClosed(closes == null || new Date() > closes)
+    return { members, byId: new Map(members.map(m => [m.id, m])), closes, normalCloses: win ? new Date(win.closes) : null }
+  }, [day, superAdmin.value])
 
   // Close the camera when the Fajr window ends.
   const closes = data.value?.closes
@@ -221,6 +224,7 @@ export function FajrLiveScreen({ day }: { day: string }) {
           <button class="btn" onClick={back}>{t('back')}</button>
         </div>
       ) : <>
+        {d.normalCloses && new Date() > d.normalCloses && <div class="banner" style={{ background: 'var(--secondary-c)' }}>{t('late_open')}</div>}
         {enrolled.current.size === 0 && <div class="banner" style={{ background: 'var(--secondary-c)' }}>{t('no_faces_enrolled')}</div>}
         <CameraBox useFront={useFront} small={state.k !== 'scan'} onFace={onFace} />
         {state.k === 'scan' && <div class="tc muted">{t('live_looking')}</div>}

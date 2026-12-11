@@ -10,6 +10,9 @@ export const WEB_EN = {
   update_ready: 'A new version is ready.',
   reload: 'Reload',
   fajr_verse: '“Indeed, the recitation at dawn is ever witnessed.” — Al-Isra 17:78',
+  attendance_times: 'Attendance time: {1} – {2}',
+  late_open: 'Attendance is closed for organizers. As super admin you can add or remove marks until midnight tonight.',
+  late_open_short: 'Closed · you can mark until midnight',
 } as const
 
 export const WEB_BN: Partial<Record<keyof typeof WEB_EN, string>> = {
@@ -23,4 +26,7 @@ export const WEB_BN: Partial<Record<keyof typeof WEB_EN, string>> = {
   update_ready: 'নতুন সংস্করণ এসেছে।',
   reload: 'আবার লোড করুন',
   fajr_verse: '“নিশ্চয়ই ফজরের কুরআন পাঠ (ফেরেশতাদের) উপস্থিতির সময়।” — সূরা বনী ইসরাঈল ১৭:৭৮',
+  attendance_times: 'হাজিরার সময়: {1} – {2}',
+  late_open: 'সংগঠকদের জন্য হাজিরা বন্ধ। সুপার অ্যাডমিন হিসেবে আপনি আজ রাত ১২টা পর্যন্ত হাজিরা দিতে বা বাদ দিতে পারবেন।',
+  late_open_short: 'বন্ধ · আপনি রাত ১২টা পর্যন্ত দিতে পারবেন',
 }

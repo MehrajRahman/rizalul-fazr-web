@@ -3,7 +3,7 @@ import { t } from '../i18n'
 import * as Repo from '../data/repo'
 import type { Dashboard, DashPerson } from '../data/models'
 import { memberNoLabel } from '../data/models'
-import { poster, staff as staffSig } from '../data/store'
+import { lateUntil, poster, staff as staffSig, superAdmin } from '../data/store'
 import { useNow, useRemote } from '../lib/hooks'
 import { navigate, R } from '../lib/router'
 import { fmtD, fmtDur, fmtTimeD, parseDay } from '../lib/time'
@@ -35,18 +35,21 @@ function DashboardContent({ d, now }: { d: Dashboard; now: Date }) {
   const c = d.campaign
   const opens = d.window?.opens ? new Date(d.window.opens) : null
   const closes = d.window?.closes ? new Date(d.window.closes) : null
+  const late = useRemote(() => lateUntil(d.today), [d.today, superAdmin.value])
+  const lateEnd = late.value ? new Date(late.value) : null
+  const isLate = !!closes && !!lateEnd && now > closes && now < lateEnd      // super admin only, same day
   const isOpen = !!opens && !!closes && now >= opens && now <= closes
   const afterClose = !!closes && now > closes
 
   return (
     <div>
-      <Hero d={d} now={now} opens={opens} closes={closes} isOpen={isOpen} />
+      <Hero d={d} now={now} opens={opens} closes={closes} isOpen={isOpen} isLate={isLate} />
       <div class="col gap14 px16" style={{ paddingBottom: 32 }}>
         <TodayCard d={d} isOpen={isOpen} afterClose={afterClose} />
 
         {staff && <>
           <div class="row gap10">
-            <button class="btn big grow" disabled={!isOpen} onClick={() => navigate(R.fajrLive(d.today))}>
+            <button class="btn big grow" disabled={!isOpen && !isLate} onClick={() => navigate(R.fajrLive(d.today))}>
               <Icon path={I.Face} />{t('face_short')}
             </button>
             <button class="btn tonal big grow" onClick={() => navigate(R.fajrSheet)}>
@@ -157,7 +160,7 @@ function DashboardContent({ d, now }: { d: Dashboard; now: Date }) {
 // ---------------------------------------------------------------------
 // Hero: title, campaign day, Fajr-time countdown
 // ---------------------------------------------------------------------
-function Hero({ d, now, opens, closes, isOpen }: { d: Dashboard; now: Date; opens: Date | null; closes: Date | null; isOpen: boolean }) {
+function Hero({ d, now, opens, closes, isOpen, isLate }: { d: Dashboard; now: Date; opens: Date | null; closes: Date | null; isOpen: boolean; isLate: boolean }) {
   const c = d.campaign
   let line = ''
   if (c) {
@@ -179,15 +182,16 @@ function Hero({ d, now, opens, closes, isOpen }: { d: Dashboard; now: Date; open
         </div>
       </>}
       <div style={{ height: 2 }} />
-      <WindowChip now={now} opens={opens} closes={closes} isOpen={isOpen} />
+      <WindowChip now={now} opens={opens} closes={closes} isOpen={isOpen} isLate={isLate} />
     </div>
   )
 }
 
-function WindowChip({ now, opens, closes, isOpen }: { now: Date; opens: Date | null; closes: Date | null; isOpen: boolean }) {
+function WindowChip({ now, opens, closes, isOpen, isLate }: { now: Date; opens: Date | null; closes: Date | null; isOpen: boolean; isLate: boolean }) {
   if (!opens || !closes) return null
   let text: string, color: string
   if (isOpen) { text = t('win_open_for', fmtDur(closes.getTime() - now.getTime()), fmtTimeD(closes)); color = 'var(--primary)' }
+  else if (isLate) { text = t('late_open_short'); color = 'var(--secondary)' }
   else if (now < opens) { text = t('win_opens_in', fmtDur(opens.getTime() - now.getTime()), fmtTimeD(opens)); color = 'var(--secondary)' }
   else { text = t('win_closed_today', fmtTimeD(new Date(opens.getTime() + 86400_000))); color = 'var(--muted)' }
   return (

@@ -150,6 +150,10 @@ export async function fajrMarks(day: string): Promise<M.FajrMark[]> {
 export const fajrHistory = (memberId: string, days = 60) => rpc<M.FajrHistoryRow[]>('fajr_history', { p_member: memberId, p_days: days })
 export const fajrDays = (days = 14) => rpc<M.FajrDay[]>('fajr_day_list', { p_days: days })
 export const fajrWindow = async (day: string) => (await rpc<M.FajrWindow[]>('fajr_window', { p_day: day }))[0]
+/** Until when the super admin can still mark [day] after closing (midnight, same day only). Null for everyone else. */
+export async function fajrLateUntil(day: string): Promise<string | null> {
+  try { return await rpc<string | null>('fajr_late_until', { p_day: day }) } catch { return null }   // before 012
+}
 
 // ---------- Campaigns ----------
 export const campaigns = () => q<M.Campaign[]>(supa.from('campaigns').select('*').order('start_date', { ascending: false }))
