@@ -6,7 +6,7 @@ import { lateUntil, profile, superAdmin, usrah } from '../data/store'
 import { act, toast, useNow, useRemote } from '../lib/hooks'
 import { back, navigate, R } from '../lib/router'
 import { addDays, fmtD, fmtDate, fmtTime, fmtTimeD, isoDay, parseDay } from '../lib/time'
-import { Card, Chip, ChipRow, ConfirmDelete, EmptyBox, Field, RemoteContent, Screen, SwitchRow } from '../ui/components'
+import { Card, Chip, ChipRow, ConfirmDelete, Dialog, EmptyBox, Field, RemoteContent, Screen, SwitchRow } from '../ui/components'
 import * as I from '../ui/icons'
 import { Icon } from '../ui/icons'
 
@@ -16,6 +16,7 @@ import { Icon } from '../ui/icons'
 export function FajrSheetScreen() {
   const [selected, setSelected] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [asking, setAsking] = useState<{ id: string; name: string } | null>(null)
   const [marks, setMarks] = useState<Record<string, FajrMark>>({})
   const now = useNow(20_000)
   const days = useRemote(() => Repo.fajrDays(14))
@@ -90,7 +91,7 @@ export function FajrSheetScreen() {
                   const mk = marks[m.id], checked = !!mk
                   const group = usrahName(usrah.value.find(u => u.id === m.usrah_id), lang.value)
                   return (
-                    <button class={'card clickable sheet-row' + (checked ? ' checked' : '')} disabled={!isOpen} onClick={() => toggle(m.id)} key={m.id}>
+                    <button class={'card clickable sheet-row' + (checked ? ' checked' : '')} disabled={!isOpen} onClick={() => setAsking({ id: m.id, name: m.full_name })} key={m.id}>
                       <div class="row center gap8">
                         <div class="grow col" style={{ textAlign: 'start' }}>
                           <span class="semibold clamp2">{m.full_name}</span>
@@ -108,6 +109,17 @@ export function FajrSheetScreen() {
           }}</RemoteContent>
         </>}
       </>}</RemoteContent>
+      {asking && day && (() => {
+        const removing = !!marks[asking.id], d = fmtDate(day)
+        return (
+          <Dialog title={t(removing ? 'confirm_unmark_title' : 'confirm_mark_title')} onClose={() => setAsking(null)} actions={<>
+            <button class="btn text" onClick={() => setAsking(null)}>{t('cancel')}</button>
+            <button class={'btn text' + (removing ? ' danger' : '')} onClick={() => { const id = asking.id; setAsking(null); toggle(id) }}>
+              {t(removing ? 'remove_mark' : 'mark_present')}
+            </button>
+          </>}>{t(removing ? 'confirm_unmark' : 'confirm_mark', asking.name, d)}</Dialog>
+        )
+      })()}
     </Screen>
   )
 }

@@ -13,6 +13,12 @@ export const WEB_EN = {
   attendance_times: 'Attendance time: {1} – {2}',
   late_open: 'Attendance is closed for organizers. As super admin you can add or remove marks until midnight tonight.',
   late_open_short: 'Closed · you can mark until midnight',
+  confirm_mark_title: 'Mark present?',
+  confirm_mark: 'Mark {1} as present for {2}?',
+  confirm_unmark_title: 'Remove attendance?',
+  confirm_unmark: 'Remove {1}\'s attendance for {2}?',
+  mark_present: 'Mark present',
+  remove_mark: 'Remove',
 } as const
 
 export const WEB_BN: Partial<Record<keyof typeof WEB_EN, string>> = {
@@ -29,4 +35,10 @@ export const WEB_BN: Partial<Record<keyof typeof WEB_EN, string>> = {
   attendance_times: 'হাজিরার সময়: {1} – {2}',
   late_open: 'সংগঠকদের জন্য হাজিরা বন্ধ। সুপার অ্যাডমিন হিসেবে আপনি আজ রাত ১২টা পর্যন্ত হাজিরা দিতে বা বাদ দিতে পারবেন।',
   late_open_short: 'বন্ধ · আপনি রাত ১২টা পর্যন্ত দিতে পারবেন',
+  confirm_mark_title: 'উপস্থিত দেবেন?',
+  confirm_mark: '{2} তারিখে {1}-কে উপস্থিত হিসেবে দেবেন?',
+  confirm_unmark_title: 'হাজিরা বাদ দেবেন?',
+  confirm_unmark: '{2} তারিখে {1}-এর হাজিরা বাদ দেবেন?',
+  mark_present: 'উপস্থিত দিন',
+  remove_mark: 'বাদ দিন',
 }
