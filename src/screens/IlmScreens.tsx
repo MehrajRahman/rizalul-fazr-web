@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import { lang, t } from '../i18n'
 import * as Repo from '../data/repo'
 import { ILM_KINDS, ilmText, type Ilan, type Ilm } from '../data/models'
@@ -6,6 +6,7 @@ import { poster } from '../data/store'
 import { act, toast, useRemote } from '../lib/hooks'
 import { back, navigate, R } from '../lib/router'
 import { fmtDate, isoDay } from '../lib/time'
+import { isNewNotice, Prefs } from '../lib/prefs'
 import { ArabicText, Card, Chip, ChipRow, ConfirmDelete, DawnHeader, EmptyBox, Field, Pill, RemoteContent, Screen, SwitchRow } from '../ui/components'
 import * as I from '../ui/icons'
 import { Icon } from '../ui/icons'
@@ -106,6 +107,11 @@ export function IlanatScreen() {
   const canPost = poster.value
   const [deleting, setDeleting] = useState<Ilan | null>(null)
   const data = useRemote(() => Repo.ilanat())
+  const [seenBefore] = useState(() => Prefs.noticesSeenAt)   // what was seen before this visit, so the "New" labels stay while reading
+  useEffect(() => {
+    const newest = data.value?.map(i => i.created_at ?? '').sort().pop()
+    if (newest && (!Prefs.noticesSeenAt || newest > Prefs.noticesSeenAt)) Prefs.noticesSeenAt = newest
+  }, [data.value])
   return (
     <Screen title={t('nav_ilanat')} pad={false}>
       <RemoteContent remote={data}>{list => list.length === 0 ? <EmptyBox text={t('no_ilanat')} /> : (
@@ -115,6 +121,7 @@ export function IlanatScreen() {
               <div class="row center gap8">
                 <Icon path={ilan.pinned ? I.PushPin : I.Campaign} color="var(--secondary)" />
                 <div class="title-m grow">{ilan.title}</div>
+                {isNewNotice(ilan.created_at, seenBefore) && <Pill text={t('notice_new_pill')} color="var(--error)" />}
                 {canPost && <button class="icon-btn" onClick={() => setDeleting(ilan)} aria-label={t('delete')}><Icon path={I.Delete} size={20} color="var(--muted)" /></button>}
               </div>
               <div class="body-m pre" style={{ marginTop: 6 }}>{ilan.body}</div>

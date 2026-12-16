@@ -40,8 +40,18 @@ export const Prefs = {
     try { const o = JSON.parse(get('quran_counted') ?? '{}'); return o.day === day ? o.pages : [] } catch { return [] }
   },
   setCountedPages(day: string, pages: string[]) { put('quran_counted', JSON.stringify({ day, pages })) },
+  /** Time of the newest notice this phone has shown in the Notices list (null = never opened). */
+  get noticesSeenAt(): string | null { return get('notices_seen') },
+  set noticesSeenAt(v: string | null) { if (v) put('notices_seen', v) },
   city(): City | undefined { return CITIES.find(c => c.key === this.cityKey) },
   coords(): [number, number] { const c = this.city(); return c ? [c.lat, c.lng] : [this.gpsLat, this.gpsLng] },
+}
+
+/** A notice is new if it came after the last one seen here; before the list was ever opened, the last 14 days count as new. */
+export function isNewNotice(createdAt: string | null | undefined, seenAt: string | null): boolean {
+  if (!createdAt) return false
+  const at = new Date(createdAt).getTime()
+  return seenAt ? at > new Date(seenAt).getTime() : at > Date.now() - 14 * 86400_000
 }
 
 /** Bangladesh numbers → international format for WhatsApp (01712… → 8801712…). */

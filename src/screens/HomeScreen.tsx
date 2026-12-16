@@ -5,6 +5,7 @@ import { profile, usrah } from '../data/store'
 import { useRemote } from '../lib/hooks'
 import { navigate, R } from '../lib/router'
 import { fmtDateTime, isoDay } from '../lib/time'
+import { isNewNotice, Prefs } from '../lib/prefs'
 import { accessLabel } from './AccessScreens'
 import { ArabicText, Card, DawnHeader, NavRow, RemoteContent, SectionTitle } from '../ui/components'
 import * as I from '../ui/icons'
@@ -28,10 +29,13 @@ export function HomeScreen() {
   const group = usrahName(usrah.value.find(u => u.id === p.usrah_id), lang.value)
   const data = useRemote(async () => {
     const [campaign, ayah, next, ilan, quran, days] = await Promise.all([
-      ok(Repo.dashboard()), ok(Repo.ilmOfDay('ayah')), ok(Repo.majalis(true, 1)), ok(Repo.ilanat(1)),
+      ok(Repo.dashboard()), ok(Repo.ilmOfDay('ayah')), ok(Repo.majalis(true, 1)), ok(Repo.ilanat(20)),
       ok(Repo.quranStats()), ok(Repo.quranDays(isoDay(new Date()))),
     ])
-    return { campaign, ayah, next: next?.[0] ?? null, ilan: ilan?.[0] ?? null, quran, quranToday: days?.[0]?.pages ?? 0 }
+    const seen = Prefs.noticesSeenAt
+    const unseen = (ilan ?? []).filter(i => isNewNotice(i.created_at, seen))
+      .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
+    return { campaign, ayah, next: next?.[0] ?? null, ilan: ilan?.[0] ?? null, unseen, quran, quranToday: days?.[0]?.pages ?? 0 }
   })
 
   return (
@@ -45,6 +49,7 @@ export function HomeScreen() {
       />
       <RemoteContent remote={data}>{d => (
         <div class="col gap12" style={{ padding: '8px 16px 16px' }}>
+          {d.unseen.length > 0 && <NewNoticeCard title={d.unseen[0].title} body={d.unseen[0].body} count={d.unseen.length} />}
           {d.campaign && <CampaignHomeCard d={d.campaign} onOpen={() => navigate(R.fajr)} />}
           <NextPrayerCard onOpen={() => navigate(R.prayer)} />
           {d.quran && <QuranHomeCard stats={d.quran} todayPages={d.quranToday} onOpen={() => navigate(R.quran)} />}
@@ -65,5 +70,25 @@ export function HomeScreen() {
         </div>
       )}</RemoteContent>
     </div>
+  )
+}
+
+/** Shown at the top of Home until the Notices list is opened. */
+function NewNoticeCard({ title, body, count }: { title: string; body: string; count: number }) {
+  return (
+    <Card onClick={() => navigate(R.ilanat)} style={{ background: 'var(--secondary-c)', borderColor: 'transparent' }}>
+      <div class="row center gap12">
+        <span style={{ position: 'relative', display: 'flex', flex: 'none' }}>
+          <Icon path={I.Campaign} size={30} color="var(--secondary)" />
+          <span class="dot" style={{ position: 'absolute', top: -2, right: -3, width: 10, height: 10, background: 'var(--error)' }} />
+        </span>
+        <div class="col grow" style={{ minWidth: 0 }}>
+          <div class="label-m secondary">{count > 1 ? t('notice_new_n', count) : t('notice_new')}</div>
+          <div class="title-m clamp2">{title}</div>
+          <div class="body-s muted clamp2">{body}</div>
+        </div>
+        <Icon path={I.ChevronRight} color="var(--outline)" />
+      </div>
+    </Card>
   )
 }

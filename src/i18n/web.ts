@@ -39,6 +39,9 @@ export const WEB_EN = {
   lb_units: 'Units',
   lb_units_help: 'Average per member, so small and big units compare fairly. Tap a unit to see its board.',
   lb_members_n: '{1} members',
+  notice_new: 'New notice',
+  notice_new_n: '{1} new notices',
+  notice_new_pill: 'New',
 } as const
 
 export const WEB_BN: Partial<Record<keyof typeof WEB_EN, string>> = {
@@ -81,4 +84,7 @@ export const WEB_BN: Partial<Record<keyof typeof WEB_EN, string>> = {
   lb_units: 'ইউনিট',
   lb_units_help: 'সদস্যপ্রতি গড়, তাই ছোট-বড় সব ইউনিটের তুলনা ন্যায্য। কোনো ইউনিটে চাপলে তার বোর্ড দেখাবে।',
   lb_members_n: '{1} জন সদস্য',
+  notice_new: 'নতুন নোটিশ',
+  notice_new_n: '{1}টি নতুন নোটিশ',
+  notice_new_pill: 'নতুন',
 }
