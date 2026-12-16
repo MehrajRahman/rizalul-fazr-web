@@ -76,5 +76,6 @@ recognised (and the other way round). If the match is weak, tell the developer.
 - `tests/smoke.html` — opens every screen as a fake super admin (no sign-in; data calls fail, but every
   screen must render without crashing).
 - `tests/camera.html` — the guided face capture on its own.
+- `tests/leaderboard.html` — the leaderboard with made-up rows (`?lang=bn` for Bangla, `?me=0` without “you”).
 - `tests/photos.html?case=good|one|pair|mixed` — the check that finds odd registration photos (results in the page title).
 - `tests/face-test.html` — compares the face numbers with a reference file (`tests/fixtures`, not committed).

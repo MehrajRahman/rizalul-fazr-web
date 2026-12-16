@@ -1,51 +1,90 @@
 import { useEffect, useState } from 'preact/hooks'
-import { t } from '../i18n'
+import { num, t } from '../i18n'
 import * as Repo from '../data/repo'
 import type { FamilyStatus, LeaderRow } from '../data/models'
 import { useRemote } from '../lib/hooks'
 import { back } from '../lib/router'
 import { Prefs } from '../lib/prefs'
-import { Card, DawnHeader, EmptyBox, Field, Meter, RemoteContent, Screen } from '../ui/components'
+import { Card, Chip, ChipRow, DawnHeader, EmptyBox, Field, Meter, RemoteContent, Screen } from '../ui/components'
 import * as I from '../ui/icons'
 import { Icon } from '../ui/icons'
 
 // =====================================================================
 // Leaderboard — everyone can see it
 // =====================================================================
+type Metric = 'month' | 'streak' | 'total'
+type Ranked = LeaderRow & { value: number; place: number | null }
+
+const METRIC_VALUE: Record<Metric, (r: LeaderRow) => number> = {
+  month: r => r.month_days, streak: r => r.streak, total: r => r.total,
+}
+const METRIC_UNIT: Record<Metric, 'days_this_month' | 'days_in_row' | 'lb_days_total'> = {
+  month: 'days_this_month', streak: 'days_in_row', total: 'lb_days_total',
+}
+const MEDAL: Record<number, string> = { 1: '#D4A017', 2: '#9AA5AE', 3: '#B0773C' }
+
+/** Sort by the chosen number; equal numbers share a place (1, 1, 3). Nobody with 0 gets a place. */
+function rank(rows: LeaderRow[], metric: Metric): Ranked[] {
+  const v = METRIC_VALUE[metric]
+  const sorted = [...rows].sort((a, b) =>
+    v(b) - v(a) || b.month_days - a.month_days || b.streak - a.streak || b.total - a.total
+    || (a.full_name ?? '').localeCompare(b.full_name ?? ''))
+  let place = 0
+  return sorted.map((r, i) => {
+    const value = v(r)
+    if (i === 0 || value !== v(sorted[i - 1])) place = i + 1
+    return { ...r, value, place: value > 0 ? place : null }
+  })
+}
+
 export function LeaderboardScreen() {
-  const [byStreak, setByStreak] = useState(false)
+  const [metric, setMetric] = useState<Metric>('month')
+  const [unit, setUnit] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
   const data = useRemote(() => Repo.leaderboard())
+
   return (
     <div>
-      <DawnHeader title={t('leaderboard')} subtitle={t('leaderboard_sub')} />
+      <DawnHeader title={t('leaderboard')} subtitle={t('leaderboard_sub')}
+        trailing={<button class="icon-btn" onClick={data.reload} disabled={data.loading} aria-label={t('reload')}>
+          <Icon path={I.Refresh} color="var(--primary)" />
+        </button>} />
       <div class="px16">
         <div class="segmented full">
-          <button class={!byStreak ? 'on' : ''} onClick={() => setByStreak(false)}>{t('this_month')}</button>
-          <button class={byStreak ? 'on' : ''} onClick={() => setByStreak(true)}>{t('current_streak')}</button>
+          {(['month', 'streak', 'total'] as const).map(m => (
+            <button class={metric === m ? 'on' : ''} onClick={() => setMetric(m)} aria-pressed={metric === m}>
+              {t(m === 'month' ? 'this_month' : m === 'streak' ? 'lb_streak' : 'lb_all_time')}
+            </button>
+          ))}
         </div>
       </div>
       <RemoteContent remote={data}>{rows => {
-        const sorted: LeaderRow[] = byStreak ? [...rows].sort((a, b) => b.streak - a.streak || b.month_days - a.month_days) : rows
-        if (sorted.length === 0) return <EmptyBox text="—" />
+        if (rows.length === 0) return <EmptyBox text={t('lb_empty')} />
+        const units = [...new Set(rows.map(r => r.usrah_name).filter((u): u is string => !!u))].sort()
+        const inUnit = unit && units.includes(unit) ? rows.filter(r => r.usrah_name === unit) : rows
+        const ranked = rank(inUnit, metric)
+        const q = query.trim().toLowerCase()
+        const shown = q ? ranked.filter(r => (r.full_name ?? '').toLowerCase().includes(q)) : ranked
+        const podium = !q && ranked.length >= 3 && ranked[2].place != null
+        const list = podium ? shown.slice(3) : shown
+        const me = ranked.find(r => r.is_me)
         return (
-          <div class="col gap8 p16">
-            {sorted.map((r, i) => {
-              const rank = i + 1
-              const value = byStreak ? r.streak : r.month_days
-              return (
-                <div class="list-row" style={{ cursor: 'default', background: r.is_me ? 'var(--primary-c)' : undefined }} key={r.member_id}>
-                  <RankBadge rank={rank} />
-                  <div class="grow col" style={{ marginLeft: 2 }}>
-                    <span class="semibold clamp2">{r.full_name ?? '—'}</span>
-                    {r.usrah_name && <span class="body-s muted">{r.usrah_name}</span>}
-                  </div>
-                  <div class="col" style={{ alignItems: 'flex-end' }}>
-                    <span class="title-l primary">{value}</span>
-                    <span class="label-s muted">{t(byStreak ? 'days_in_row' : 'days_this_month')}</span>
-                  </div>
-                </div>
-              )
-            })}
+          <div class="col gap10 p16">
+            {units.length > 1 && (
+              <ChipRow>
+                <Chip selected={!unit} onClick={() => setUnit(null)}>{t('lb_everyone')}</Chip>
+                {units.map(u => <Chip selected={unit === u} onClick={() => setUnit(unit === u ? null : u)}>{u}</Chip>)}
+              </ChipRow>
+            )}
+            {me && <MyPlaceCard me={me} ranked={ranked} metric={metric} />}
+            {podium && <PodiumCard top={ranked.slice(0, 3)} metric={metric} />}
+            {ranked.length > 12 && (
+              <input class="search" type="search" value={query} placeholder={t('lb_search')}
+                onInput={e => setQuery((e.target as HTMLInputElement).value)} />
+            )}
+            {list.map(r => <LeaderRowView r={r} metric={metric} key={r.member_id} />)}
+            {q && shown.length === 0 && <EmptyBox text={t('lb_no_match')} />}
+            {!unit && !q && units.length > 1 && <UnitStandings rows={rows} metric={metric} onPick={setUnit} />}
           </div>
         )
       }}</RemoteContent>
@@ -53,9 +92,112 @@ export function LeaderboardScreen() {
   )
 }
 
-function RankBadge({ rank }: { rank: number }) {
-  const color = rank === 1 ? '#D4A017' : rank === 2 ? '#9AA5AE' : rank === 3 ? '#B0773C' : 'var(--surface-high)'
-  return <div class="badge-num" style={{ background: color, color: rank <= 3 ? '#fff' : 'var(--on-bg)' }}>{rank}</div>
+function LeaderRowView({ r, metric }: { r: Ranked; metric: Metric }) {
+  // the other two numbers, small, under the name
+  const extra = [
+    metric !== 'streak' && r.streak > 0 ? t('streak_short', r.streak) : null,
+    metric !== 'month' ? t('lb_month_short', r.month_days) : null,
+    metric !== 'total' ? t('lb_total_short', r.total) : null,
+  ].filter(Boolean).join('  ·  ')
+  return (
+    <div id={'lb-' + r.member_id} class="list-row" style={{ cursor: 'default', background: r.is_me ? 'var(--primary-c)' : undefined, opacity: r.place == null ? 0.7 : 1 }}>
+      <RankBadge rank={r.place} />
+      <div class="grow col" style={{ marginLeft: 2, minWidth: 0 }}>
+        <span class="semibold clamp2">{r.full_name ?? '—'}{r.is_me && <span class="label-s primary"> · {t('you')}</span>}</span>
+        <span class="body-s muted clamp1">{[r.usrah_name, extra].filter(Boolean).join('  ·  ')}</span>
+      </div>
+      <div class="col" style={{ alignItems: 'flex-end', flex: 'none' }}>
+        <span class="title-l primary">{num(r.value)}</span>
+        <span class="label-s muted">{t(METRIC_UNIT[metric])}</span>
+      </div>
+    </div>
+  )
+}
+
+function RankBadge({ rank }: { rank: number | null }) {
+  const medal = rank != null ? MEDAL[rank] : undefined
+  return <div class="badge-num" style={{ background: medal ?? 'var(--surface-high)', color: medal ? '#fff' : 'var(--on-bg)' }}>{rank != null ? num(rank) : '–'}</div>
+}
+
+/** "You are #5 — 2 days behind Abdullah (#4)". Tapping it scrolls to your row. */
+function MyPlaceCard({ me, ranked, metric }: { me: Ranked; ranked: Ranked[]; metric: Metric }) {
+  const ahead = [...ranked].reverse().find(r => r.value > me.value)    // the closest person above
+  const tied = ranked.filter(r => r.value === me.value && !r.is_me).length
+  let line: string
+  if (me.place == null) line = t(metric === 'streak' ? 'lb_start_streak' : 'lb_start')
+  else if (!ahead) line = tied > 0 ? t('lb_top_tied', tied) : t('lb_top')
+  else line = t(ahead.value - me.value === 1 ? 'lb_behind_one' : 'lb_behind', ahead.value - me.value, ahead.full_name ?? '—', ahead.place ?? 0)
+  return (
+    <Card onClick={() => document.getElementById('lb-' + me.member_id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+      style={{ background: 'var(--primary-c)', borderColor: 'transparent' }}>
+      <div class="row center gap14">
+        <div class="col center jcenter" style={{ width: 58, height: 58, borderRadius: '50%', flex: 'none', background: 'var(--primary)', color: 'var(--on-primary)' }}>
+          <span class="label-s" style={{ opacity: 0.85 }}>{t('lb_rank')}</span>
+          <span style={{ fontSize: 20, fontWeight: 700, lineHeight: 1 }}>{me.place != null ? num(me.place) : '–'}</span>
+        </div>
+        <div class="col grow" style={{ minWidth: 0 }}>
+          <div class="label-m secondary">{t('lb_your_place', num(ranked.length))}</div>
+          <div class="title-m">{num(me.value)} {t(METRIC_UNIT[metric])}</div>
+          <div class="body-s muted">{line}</div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function PodiumCard({ top, metric }: { top: Ranked[]; metric: Metric }) {
+  const order = [top[1], top[0], top[2]]
+  const heights = [64, 84, 50]
+  return (
+    <Card>
+      <div class="row gap8" style={{ alignItems: 'flex-end' }}>
+        {order.map((p, i) => {
+          const medal = MEDAL[p.place ?? 0] ?? 'var(--outline)'
+          return (
+            <div id={'lb-' + p.member_id} class="col center grow" style={{ minWidth: 0 }} key={p.member_id}>
+              {i === 1 && <Icon path={I.EmojiEvents} color={MEDAL[1]} size={22} />}
+              <div class="label-l tc clamp2" style={{ color: p.is_me ? 'var(--primary)' : undefined, fontWeight: p.is_me ? 700 : undefined }}>{p.full_name ?? '—'}</div>
+              {p.usrah_name && <div class="label-s muted tc clamp1">{p.usrah_name}</div>}
+              <div style={{ height: 4 }} />
+              <div class="col center jcenter w100 gap4" style={{ height: heights[i], borderRadius: '12px 12px 0 0', background: `color-mix(in srgb, ${medal} 22%, transparent)` }}>
+                <div style={{ width: 24, height: 24, borderRadius: '50%', background: medal, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12 }}>{num(p.place ?? 0)}</div>
+                <div class="label-m semibold">{metric === 'streak' ? t('streak_short', p.value) : num(p.value)}</div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div class="label-s muted tc" style={{ marginTop: 6 }}>{t(METRIC_UNIT[metric])}</div>
+    </Card>
+  )
+}
+
+/** Units compared fairly: the average per member, so a small unit can beat a big one. */
+function UnitStandings({ rows, metric, onPick }: { rows: LeaderRow[]; metric: Metric; onPick: (u: string) => void }) {
+  const v = METRIC_VALUE[metric]
+  const groups = new Map<string, LeaderRow[]>()
+  rows.forEach(r => { if (r.usrah_name) groups.set(r.usrah_name, [...(groups.get(r.usrah_name) ?? []), r]) })
+  const list = [...groups].map(([name, rs]) => ({ name, members: rs.length, avg: rs.reduce((s, r) => s + v(r), 0) / rs.length }))
+    .sort((a, b) => b.avg - a.avg)
+  const max = Math.max(...list.map(g => g.avg), 1)
+  return (
+    <Card>
+      <div class="row center gap8"><Icon path={I.Groups} color="var(--secondary)" /><div class="title-s">{t('lb_units')}</div></div>
+      <div class="body-s muted">{t('lb_units_help')}</div>
+      <div style={{ height: 8 }} />
+      {list.map((g, i) => (
+        <button class="row center gap8 w100" style={{ padding: '6px 0', background: 'none', border: 0, cursor: 'pointer', textAlign: 'left' }} onClick={() => onPick(g.name)}>
+          <span class="label-l muted" style={{ width: 20 }}>{num(i + 1)}</span>
+          <div class="col" style={{ width: 110, minWidth: 0 }}>
+            <span class="body-m clamp1">{g.name}</span>
+            <span class="label-s muted">{t('lb_members_n', g.members)}</span>
+          </div>
+          <div class="grow"><Meter frac={g.avg / max} /></div>
+          <span class="label-l tr primary" style={{ width: 40 }}>{num(Math.round(g.avg * 10) / 10)}</span>
+        </button>
+      ))}
+    </Card>
+  )
 }
 
 // =====================================================================
