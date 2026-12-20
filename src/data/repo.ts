@@ -154,6 +154,14 @@ export const fajrWindow = async (day: string) => (await rpc<M.FajrWindow[]>('faj
 export async function fajrLateUntil(day: string): Promise<string | null> {
   try { return await rpc<string | null>('fajr_late_until', { p_day: day }) } catch { return null }   // before 012
 }
+/** Correction requests: all waiting ones (day null) or everything for one day. Empty before 014. */
+export async function fajrFixList(day: string | null = null): Promise<M.FajrFix[]> {
+  try { return await rpc<M.FajrFix[]>('fajr_fix_list', { p_day: day }) } catch { return [] }
+}
+export const requestFix = (memberId: string, day: string, present: boolean, note: string) =>
+  rpc<string>('fajr_fix_request', { p_member: memberId, p_day: day, p_present: present, p_note: note.trim() || null })
+export const decideFix = (id: string, approve: boolean) => rpc<void>('fajr_fix_decide', { p_id: id, p_approve: approve })
+export const cancelFix = (id: string) => rpc<void>('fajr_fix_cancel', { p_id: id })
 /** Days of the current challenge a special organizer / super admin may correct. Null for others (and before 013). */
 export async function fajrFixRange(): Promise<{ from_day: string; to_day: string } | null> {
   try { return (await rpc<{ from_day: string; to_day: string }[]>('fajr_fix_range'))[0] ?? null } catch { return null }

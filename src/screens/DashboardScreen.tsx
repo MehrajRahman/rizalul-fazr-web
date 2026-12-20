@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { t } from '../i18n'
+import { num, t } from '../i18n'
 import * as Repo from '../data/repo'
 import type { Dashboard, DashPerson } from '../data/models'
 import { memberNoLabel } from '../data/models'
@@ -40,6 +40,8 @@ function DashboardContent({ d, now }: { d: Dashboard; now: Date }) {
   const isLate = !!closes && !!lateEnd && now > closes && now < lateEnd      // super admin only, same day
   const isOpen = !!opens && !!closes && now >= opens && now <= closes
   const afterClose = !!closes && now > closes
+  const fixes = useRemote(() => (canPost ? Repo.fajrFixList(null) : Promise.resolve([])), [canPost])
+  const fixesForMe = (fixes.value ?? []).filter(f => !f.mine).length
 
   return (
     <div>
@@ -61,8 +63,18 @@ function DashboardContent({ d, now }: { d: Dashboard; now: Date }) {
             <QuickAction icon={I.Groups} label={t('participants')} onClick={() => navigate(R.members)} />
             {canPost && c && <QuickAction icon={I.CardGiftcard} label={t('prize_list')} onClick={() => navigate(R.campaignBoard(c.id))} />}
             {canPost && <QuickAction icon={I.Settings} label={t('challenge_settings')} onClick={() => navigate(R.campaigns)} />}
+            {canPost && <QuickAction icon={I.Edit} label={t('fix_approvals') + ((fixes.value?.length ?? 0) > 0 ? ` · ${num(fixes.value!.length)}` : '')} onClick={() => navigate(R.fixes)} />}
           </div>
         </>}
+
+        {canPost && fixesForMe > 0 && (
+          <button class="banner" style={{ background: 'color-mix(in srgb, var(--fix) 14%, transparent)', border: 0, textAlign: 'left', cursor: 'pointer' }}
+            onClick={() => navigate(R.fixes)}>
+            <Icon path={I.Edit} color="var(--fix)" />
+            <span class="body-m semibold grow" style={{ color: 'var(--fix)' }}>{t('fix_banner', fixesForMe)}</span>
+            <Icon path={I.ChevronRight} color="var(--fix)" />
+          </button>
+        )}
 
         {d.participants === 0 && (
           <Card>

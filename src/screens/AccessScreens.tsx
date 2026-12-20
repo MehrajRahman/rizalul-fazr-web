@@ -110,6 +110,7 @@ export function AccessScreen() {
 const FILTERS: [Key, string[] | null][] = [
   ['all', null],
   ['log_attendance', ['fajr_mark', 'fajr_unmark']],
+  ['log_corrections', ['fix_request', 'fix_approve', 'fix_reject', 'fix_cancel']],
   ['log_registrations', ['register', 'face_replace', 'participant_delete']],
   ['log_access_filter', ['access_change']],
 ]
@@ -150,6 +151,12 @@ function LogRow({ r }: { r: AuditRow }) {
     case 'fajr_mark': icon = I.CheckCircle; color = 'var(--primary)'
       text = t('log_fajr_mark', who, whom, day) + (d('method') === 'face' ? ' · ' + t('method_face') : ''); break
     case 'fajr_unmark': icon = I.RemoveCircleOutline; color = 'var(--error)'; text = t('log_fajr_unmark', who, whom, day); break
+    case 'fix_request': case 'fix_approve': case 'fix_reject': case 'fix_cancel': {
+      const what = t(r.detail?.present === false ? 'log_fix_unmark' : 'log_fix_mark')
+      icon = r.action === 'fix_reject' || r.action === 'fix_cancel' ? I.Cancel : I.Edit
+      color = r.action === 'fix_reject' || r.action === 'fix_cancel' ? 'var(--error)' : 'var(--fix)'
+      text = t(('log_' + r.action) as Key, who, what, whom, day, d('requested_by') ?? '—'); break
+    }
     case 'register': icon = I.PersonAdd; color = 'var(--primary)'; text = t('log_register', who, whom); break
     case 'face_replace': icon = I.Face; color = 'var(--secondary)'; text = t('log_face_replace', who, whom); break
     case 'participant_delete': icon = I.Delete; color = 'var(--error)'; text = t('log_delete', who, whom); break

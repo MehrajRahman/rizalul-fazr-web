@@ -18,7 +18,7 @@ import { PrayerTimesScreen } from './screens/PrayerScreens'
 import { QuranScreen, QuranIndexScreen, QuranReaderScreen } from './screens/QuranScreens'
 import { QuizScreen, QuizFormScreen, QuizResultsScreen } from './screens/QuizScreens'
 import { IdarahScreen, MembersScreen, MemberDetailScreen, MemberFormScreen, UsrahScreen } from './screens/IdarahScreens'
-import { CampaignsScreen, CampaignFormScreen, CampaignBoardScreen, FajrSheetScreen } from './screens/FajrScreens'
+import { CampaignsScreen, CampaignFormScreen, CampaignBoardScreen, FajrSheetScreen, FixApprovalsScreen } from './screens/FajrScreens'
 import { RegisterParticipantScreen } from './screens/RegisterScreen'
 import { FaceEnrollScreen, FajrLiveScreen } from './screens/FaceScreens'
 import { AccessScreen, ActivityLogScreen } from './screens/AccessScreens'
@@ -111,6 +111,7 @@ function Shell() {
       case 'campaigns': return <CampaignsScreen />
       case 'campaign-form': return <CampaignFormScreen />
       case 'campaign-board': return <CampaignBoardScreen id={p1} key={p1} />
+      case 'fixes': return <FixApprovalsScreen />
       case 'activity': return <ActivityLogScreen memberId={r.query.get('member')} key={r.query.get('member') ?? 'all'} />
     }
     // ---- Super admin ----

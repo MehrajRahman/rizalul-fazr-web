@@ -41,7 +41,7 @@ export const R = {
   majalis: '/majalis', ilanat: '/ilanat', profile: '/profile', prayer: '/prayer', quran: '/quran',
   quranIndex: '/quran-index', family: '/family', members: '/members', ilmForm: '/ilm-form', ilanForm: '/ilan-form',
   usrah: '/usrah', campaignForm: '/campaign-form', campaigns: '/campaigns', register: '/register', fajrSheet: '/fajr-sheet',
-  access: '/access', quizForm: '/quiz-form',
+  access: '/access', quizForm: '/quiz-form', fixes: '/fixes',
   quranRead: (page: number) => `/quran-read/${page}`,
   majlis: (id: string) => `/majlis/${id}`,
   majlisForm: (id?: string) => (id ? `/majlis-form/${id}` : '/majlis-form'),
