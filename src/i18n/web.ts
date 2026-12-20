@@ -42,6 +42,7 @@ export const WEB_EN = {
   notice_new: 'New notice',
   notice_new_n: '{1} new notices',
   notice_new_pill: 'New',
+  fix_open: 'Correction: you can add or remove attendance for this day. Every change is saved in the Activity log.',
 } as const
 
 export const WEB_BN: Partial<Record<keyof typeof WEB_EN, string>> = {
@@ -87,4 +88,5 @@ export const WEB_BN: Partial<Record<keyof typeof WEB_EN, string>> = {
   notice_new: 'নতুন নোটিশ',
   notice_new_n: '{1}টি নতুন নোটিশ',
   notice_new_pill: 'নতুন',
+  fix_open: 'সংশোধন: আপনি এই দিনের হাজিরা দিতে বা বাদ দিতে পারবেন। প্রতিটি পরিবর্তন কার্যকলাপের লগে থাকবে।',
 }

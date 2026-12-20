@@ -154,6 +154,10 @@ export const fajrWindow = async (day: string) => (await rpc<M.FajrWindow[]>('faj
 export async function fajrLateUntil(day: string): Promise<string | null> {
   try { return await rpc<string | null>('fajr_late_until', { p_day: day }) } catch { return null }   // before 012
 }
+/** Days of the current challenge a special organizer / super admin may correct. Null for others (and before 013). */
+export async function fajrFixRange(): Promise<{ from_day: string; to_day: string } | null> {
+  try { return (await rpc<{ from_day: string; to_day: string }[]>('fajr_fix_range'))[0] ?? null } catch { return null }
+}
 
 // ---------- Campaigns ----------
 export const campaigns = () => q<M.Campaign[]>(supa.from('campaigns').select('*').order('start_date', { ascending: false }))

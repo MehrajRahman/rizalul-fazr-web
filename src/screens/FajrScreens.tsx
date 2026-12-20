@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import { lang, t } from '../i18n'
 import * as Repo from '../data/repo'
 import { memberNoLabel, usrahName, type Campaign, type FajrMark } from '../data/models'
-import { lateUntil, profile, superAdmin, usrah } from '../data/store'
+import { lateUntil, poster, profile, superAdmin, usrah } from '../data/store'
 import { act, toast, useNow, useRemote } from '../lib/hooks'
 import { back, navigate, R } from '../lib/router'
 import { addDays, fmtD, fmtDate, fmtTime, fmtTimeD, isoDay, parseDay } from '../lib/time'
@@ -19,8 +19,14 @@ export function FajrSheetScreen() {
   const [asking, setAsking] = useState<{ id: string; name: string } | null>(null)
   const [marks, setMarks] = useState<Record<string, FajrMark>>({})
   const now = useNow(20_000)
-  const days = useRemote(() => Repo.fajrDays(14))
-  const day = selected ?? days.value?.[0]?.day ?? null
+  // the last 14 days, plus every day of the current challenge for special organizers and the super admin
+  const days = useRemote(async () => {
+    const [recent, fix] = await Promise.all([Repo.fajrDays(14), poster.value ? Repo.fajrFixRange() : Promise.resolve(null)])
+    const all = new Set(recent.map(d => d.day))
+    if (fix) for (let d = parseDay(fix.to_day); isoDay(d) >= fix.from_day; d = addDays(d, -1)) all.add(isoDay(d))
+    return { list: [...all].sort().reverse(), today: recent[0]?.day ?? null, fix }
+  }, [poster.value])
+  const day = selected ?? days.value?.today ?? days.value?.list[0] ?? null
   const win = useRemote(() => (day ? Repo.fajrWindow(day).catch(() => null) : Promise.resolve(null)), [day])
   const late = useRemote(() => (day ? lateUntil(day) : Promise.resolve(null)), [day, superAdmin.value])
   const sheet = useRemote(async () => {
@@ -36,7 +42,11 @@ export function FajrSheetScreen() {
   const opens = w ? new Date(w.opens) : null, closes = w ? new Date(w.closes) : null
   const lateEnd = late.value ? new Date(late.value) : null
   const isLate = !!closes && !!lateEnd && now > closes && now < lateEnd      // super admin only, same day
-  const isOpen = isLate || (!!opens && !!closes && now >= opens && now <= closes)
+  const windowOpen = !!opens && !!closes && now >= opens && now <= closes
+  // correcting a past day (or today after closing): special organizers + super admin, current challenge only
+  const fix = days.value?.fix, today = days.value?.today
+  const canFix = !!fix && !!day && day >= fix.from_day && day <= fix.to_day && (day !== today || (!!closes && now > closes))
+  const isOpen = windowOpen || isLate || canFix
 
   const toggle = (memberId: string) => {
     if (!day) return
@@ -55,12 +65,13 @@ export function FajrSheetScreen() {
 
   return (
     <Screen title={t('attendance_sheet')}>
-      <RemoteContent remote={days}>{list => <>
-        <ChipRow>{list.map(fd => <Chip selected={fd.day === day} onClick={() => setSelected(fd.day)}>{fmtD(fd.day, { weekday: 'short', day: 'numeric', month: 'short' })}</Chip>)}</ChipRow>
+      <RemoteContent remote={days}>{({ list }) => <>
+        <ChipRow>{list.map(d => <Chip selected={d === day} onClick={() => setSelected(d)}>{fmtD(d, { weekday: 'short', day: 'numeric', month: 'short' })}</Chip>)}</ChipRow>
         {day && <>
           {opens && closes && (() => {
-            const [msg, color] = isLate ? [t('late_open'), 'var(--secondary)']
-              : isOpen ? [t('window_open', fmtTimeD(closes)), 'var(--primary)']
+            const [msg, color] = windowOpen ? [t('window_open', fmtTimeD(closes)), 'var(--primary)']
+              : isLate ? [t('late_open'), 'var(--secondary)']
+              : canFix ? [t('fix_open'), 'var(--secondary)']
               : now < opens ? [t('window_not_yet', fmtTimeD(opens)), 'var(--secondary)']
                 : [t('window_closed', fmtTimeD(closes)), 'var(--error)']
             return (
@@ -73,7 +84,7 @@ export function FajrSheetScreen() {
               </div>
             )
           })()}
-          <button class="btn big block" disabled={!isOpen} onClick={() => navigate(R.fajrLive(day))}><Icon path={I.Face} />{t('start_face_attendance')}</button>
+          <button class="btn big block" disabled={!windowOpen && !isLate} onClick={() => navigate(R.fajrLive(day))}><Icon path={I.Face} />{t('start_face_attendance')}</button>
           <RemoteContent remote={sheet}>{members => {
             const q = query.trim(), ql = q.toLowerCase(), qn = /^\d+$/.test(q) ? Number(q) : null
             const shown = members
