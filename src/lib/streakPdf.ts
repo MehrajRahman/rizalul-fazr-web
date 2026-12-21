@@ -131,11 +131,11 @@ function pdfOf(images: Uint8Array[], title: string): Blob {
   return new Blob(parts as BlobPart[], { type: 'application/pdf' })
 }
 
-/** [rows] must already be sorted by streak and counted from [from] to [day]. Equal streaks share a place (1, 2, 2, 4). */
+/** [rows] must already be sorted by streak and counted from [from] to [day]. Equal streaks share a place and no number is skipped (1, 2, 2, 3). */
 export async function streakPdf(rows: StreakRow[], from: string, day: string): Promise<File> {
   await loadFonts()
   let place = 0
-  const placed = rows.map((r, i) => { if (i === 0 || r.streak !== rows[i - 1].streak) place = i + 1; return { ...r, place } })
+  const placed = rows.map((r, i) => { if (i === 0 || r.streak !== rows[i - 1].streak) place++; return { ...r, place } })
   const chunks = [placed.slice(0, FIRST)]
   for (let i = FIRST; i < placed.length; i += NEXT) chunks.push(placed.slice(i, i + NEXT))
   const images: Uint8Array[] = []
