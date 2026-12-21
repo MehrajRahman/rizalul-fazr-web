@@ -3,7 +3,7 @@ import { num, t } from '../i18n'
 import * as Repo from '../data/repo'
 import type { Dashboard, DashPerson } from '../data/models'
 import { memberNoLabel } from '../data/models'
-import { lateUntil, poster, staff as staffSig, superAdmin } from '../data/store'
+import { lateUntil, myBlocked, poster, staff as staffSig, superAdmin } from '../data/store'
 import { useNow, useRemote } from '../lib/hooks'
 import { navigate, R } from '../lib/router'
 import { fmtD, fmtDur, fmtTimeD, parseDay } from '../lib/time'
@@ -41,7 +41,8 @@ function DashboardContent({ d, now }: { d: Dashboard; now: Date }) {
   const isOpen = !!opens && !!closes && now >= opens && now <= closes
   const afterClose = !!closes && now > closes
   const fixes = useRemote(() => (canPost ? Repo.fajrFixList(null) : Promise.resolve([])), [canPost])
-  const fixesForMe = (fixes.value ?? []).filter(f => !f.mine).length
+  const blocked = useRemote(() => (canPost ? myBlocked() : Promise.resolve(new Set<string>())), [canPost])
+  const fixesForMe = blocked.value ? (fixes.value ?? []).filter(f => !f.mine && !blocked.value!.has(f.member_id)).length : 0
 
   return (
     <div>

@@ -49,6 +49,7 @@ export const R = {
   member: (id: string) => `/member/${id}`,
   memberForm: (id?: string) => (id ? `/member-form/${id}` : '/member-form'),
   faceEnroll: (id: string) => `/face-enroll/${id}`,
+  limits: (id: string) => `/limits/${id}`,
   fajrLive: (day: string) => `/fajr-live/${day}`,
   campaignBoard: (id: string) => `/campaign-board/${id}`,
   quiz: (id: string) => `/quiz/${id}`,

@@ -18,6 +18,10 @@ export const superAdmin = computed(() => isSuper(profile.value))
 /** Until when I can still mark [day] after closing time. Only the super admin can; null for everyone else. */
 export const lateUntil = (day: string) => (superAdmin.value ? Repo.fajrLateUntil(day) : Promise.resolve(null))
 
+/** Participants I may not mark (set by the super admin, e.g. my relatives). The database enforces it too. */
+export const myBlocked = async (): Promise<Set<string>> =>
+  superAdmin.value ? new Set() : new Set((await Repo.markBlocks()).filter(b => b.organizer_id === profile.value?.id).map(b => b.member_id))
+
 export async function refresh() {
   loadError.value = null
   try {

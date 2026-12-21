@@ -21,7 +21,7 @@ import { IdarahScreen, MembersScreen, MemberDetailScreen, MemberFormScreen, Usra
 import { CampaignsScreen, CampaignFormScreen, CampaignBoardScreen, FajrSheetScreen, FixApprovalsScreen } from './screens/FajrScreens'
 import { RegisterParticipantScreen } from './screens/RegisterScreen'
 import { FaceEnrollScreen, FajrLiveScreen } from './screens/FaceScreens'
-import { AccessScreen, ActivityLogScreen } from './screens/AccessScreens'
+import { AccessScreen, ActivityLogScreen, LimitsScreen } from './screens/AccessScreens'
 
 const TABS = [
   { route: R.home, label: 'nav_home', icon: I.Home },
@@ -116,6 +116,7 @@ function Shell() {
     }
     // ---- Super admin ----
     if (isSuper && p0 === 'access') return <AccessScreen />
+    if (isSuper && p0 === 'limits') return <LimitsScreen id={p1} key={p1} />
     return <HomeScreen />
   })()
 

@@ -15,7 +15,7 @@ reliably, especially on iPhone). The prayer-times screen tells iPhone users to s
 | Prayer times (Karachi method, Hanafi Asr) | City list or "use my location" |
 | Quran reader + reading tracker | Arabic text works offline; translations download once per page |
 | Organizer tools: register participant, members, attendance sheet, challenges, prize list, units, access & roles, activity log | Same access levels as Android |
-| **Face registration and live face attendance** | Runs fully in the browser; no photos are uploaded |
+| **Face registration and live face attendance** | Runs fully in the browser; no photos are uploaded, except a tiny one for marks made by hand (deleted after 24 hours) |
 
 ## Run it on your computer
 

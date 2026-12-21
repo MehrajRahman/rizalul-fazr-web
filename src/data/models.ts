@@ -142,6 +142,7 @@ export type FajrFix = {
   note?: string | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'
   requested_by_name?: string | null; requested_at: string; decided_by_name?: string | null; decided_at?: string | null; mine: boolean
 }
+export type MarkBlock = { organizer_id: string; member_id: string; member_name: string }
 export type FajrHistoryRow = { day: string; method: string; marked_at?: string | null; marked_by_name?: string | null }
 export type AuditRow = {
   id: number; at: string; actor_name?: string | null; action: string; member_id?: string | null

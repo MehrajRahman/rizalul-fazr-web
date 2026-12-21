@@ -1,12 +1,13 @@
 import { useState } from 'preact/hooks'
-import { lang, t, type Key } from '../i18n'
+import { lang, num, t, type Key } from '../i18n'
 import * as Repo from '../data/repo'
 import { memberNoLabel, usrahName, type Campaign, type FajrFix, type FajrMark } from '../data/models'
-import { lateUntil, poster, profile, superAdmin, usrah } from '../data/store'
+import { lateUntil, myBlocked, poster, profile, superAdmin, usrah } from '../data/store'
 import { act, toast, useNow, useRemote } from '../lib/hooks'
 import { back, navigate, R } from '../lib/router'
 import { addDays, fmtD, fmtDate, fmtDateTime, fmtTime, fmtTimeD, isoDay, parseDay } from '../lib/time'
 import { Card, Chip, ChipRow, ConfirmDelete, Dialog, EmptyBox, Field, Pill, RemoteContent, Screen, SwitchRow } from '../ui/components'
+import { ManualMarkDialog } from '../ui/ManualPhoto'
 import * as I from '../ui/icons'
 import { Icon } from '../ui/icons'
 
@@ -41,6 +42,9 @@ export function FajrSheetScreen() {
   // correction requests for this day (special organizers + super admin see them)
   const fixes = useRemote(() => (day && poster.value ? Repo.fajrFixList(day) : Promise.resolve([] as FajrFix[])), [day, poster.value])
   const reloadDay = () => { sheet.reload(); fixes.reload() }
+  // tiny photos of manual marks, last 24 hours (special organizers + super admin)
+  const photos = useRemote(() => (day && poster.value ? Repo.fajrPhotos(day) : Promise.resolve(new Map<string, string>())), [day, poster.value])
+  const blocked = useRemote(() => myBlocked(), [superAdmin.value])
 
   const w = win.value
   const opens = w ? new Date(w.opens) : null, closes = w ? new Date(w.closes) : null
@@ -54,7 +58,7 @@ export function FajrSheetScreen() {
   const correcting = canFix && !windowOpen && !isLate
   const isOpen = windowOpen || isLate || canFix
 
-  const toggle = (memberId: string) => {
+  const toggle = (memberId: string, photo: string | null = null) => {
     if (!day) return
     const before = marks[memberId], v = !before
     setMarks(m => {
@@ -63,9 +67,13 @@ export function FajrSheetScreen() {
       else delete c[memberId]
       return c
     })
-    act(() => Repo.setFajr(memberId, day, v), msg => {
+    act(async () => {
+      await Repo.setFajr(memberId, day, v)
+      if (photo) { try { await Repo.savePhoto(memberId, day, photo) } catch { toast(t('photo_not_saved')) } }
+      photos.reload()
+    }, msg => {
       setMarks(m => { const c = { ...m }; if (before) c[memberId] = before; else delete c[memberId]; return c })
-      toast(msg)
+      toast(fixError(msg))
     })
   }
 
@@ -101,11 +109,21 @@ export function FajrSheetScreen() {
               .sort((a, b) => Number(!!pendingOf(b.id)) - Number(!!pendingOf(a.id)) || Number(!!marks[a.id]) - Number(!!marks[b.id]) || a.full_name.localeCompare(b.full_name))
             const present = members.filter(m => marks[m.id]).length
             const waiting = fx.filter(f => f.status === 'pending').length
+            const corrected = members.filter(m => marks[m.id] && approvedOf(m.id)?.present).length
+            const byFace = members.filter(m => marks[m.id]?.method === 'face' && !approvedOf(m.id)?.present).length
+            const byHand = present - byFace - corrected
             return <>
               <div class="row center">
                 <span class="title-m grow">{t('present_count', present, members.length)}</span>
                 <span class="body-s muted">{fmtDate(day)}</span>
               </div>
+              {present > 0 && (
+                <div class="row gap6" style={{ flexWrap: 'wrap' }}>
+                  <Pill text={`◉ ${t('sheet_face')} ${num(byFace)}`} />
+                  <Pill text={`✋ ${t('sheet_manual')} ${num(byHand)}`} color="var(--tertiary)" />
+                  {corrected > 0 && <Pill text={`✎ ${t('log_corrections')} ${num(corrected)}`} color="var(--fix)" />}
+                </div>
+              )}
               {waiting > 0 && <div class="label-l secondary">⏳ {t('fix_waiting_n', waiting)}</div>}
               <Field value={query} onInput={setQuery} placeholder={t('search')} />
               <div class="col gap8">
@@ -114,18 +132,24 @@ export function FajrSheetScreen() {
                   const approved = approvedOf(m.id)
                   const fixed = approved && approved.present === checked ? approved : null     // the current state came from a correction
                   const group = usrahName(usrah.value.find(u => u.id === m.usrah_id), lang.value)
-                  const cls = 'card clickable sheet-row' + (pending ? ' pending' : fixed ? ' fixed' : checked ? ' checked' : '')
+                  const cls = 'card clickable sheet-row' + (pending ? ' pending' : fixed ? ' fixed' : !mk ? '' : mk.method === 'face' ? ' checked' : ' manual')
+                  const limited = blocked.value?.has(m.id) ?? false, photo = checked ? photos.value?.get(m.id) : undefined
+                  const recent = !!mk?.marked_at && Date.now() - new Date(mk.marked_at).getTime() < 24 * 3600_000
                   const onClick = () => pending ? setDeciding(pending) : setAsking({ id: m.id, name: m.full_name })
                   return (
-                    <button class={cls} disabled={!isOpen && !pending} onClick={onClick} key={m.id}>
+                    <button class={cls} disabled={!blocked.value || (limited ? !pending?.mine : !isOpen && !pending)} onClick={onClick} key={m.id}>
                       <div class="row center gap8">
                         <div class="grow col" style={{ textAlign: 'start' }}>
                           <span class="semibold clamp2">{m.full_name}</span>
                           <span class="body-s muted">{[memberNoLabel(m.member_no), group, m.age != null ? t('age_n', m.age) : null].filter(Boolean).join(' · ') || ' '}</span>
                           {pending ? <span class="label-s secondary">⏳ {t(pending.present ? 'fix_pending_mark' : 'fix_pending_unmark', pending.requested_by_name ?? '—')}</span>
                             : fixed ? <span class="label-s fix-text">✎ {t(fixed.present ? 'fix_done_mark' : 'fix_done_unmark', fixed.requested_by_name ?? '—', fixed.decided_by_name ?? '—')}</span>
-                            : mk && <span class="label-s primary">{(mk.method === 'face' ? '◉ ' : '✓ ') + t('marked_by_at', mk.marked_by_name ?? '—', mk.marked_at ? fmtTime(mk.marked_at) : '—')}</span>}
+                            : mk && <span class={'label-s ' + (mk.method === 'face' ? 'primary' : 'manual-text')}>
+                                {[(mk.method === 'face' ? '◉ ' + t('sheet_face') : '✋ ' + t('sheet_manual')), t('marked_by_at', mk.marked_by_name ?? '—', mk.marked_at ? fmtTime(mk.marked_at) : '—'),
+                                  poster.value && photos.value && mk.method !== 'face' && recent && !photo ? t('photo_none') : null].filter(Boolean).join(' · ')}</span>}
+                          {limited && <span class="label-s" style={{ color: 'var(--error)' }}>{t('limit_ask_other')}</span>}
                         </div>
+                        {photo && <img class="sheet-photo" src={photo} alt="" />}
                         {(m.face_count ?? 0) > 0 && <Icon path={I.Face} size={18} color="var(--outline)" />}
                         <input type="checkbox" class="checkbox" checked={checked} tabIndex={-1} readOnly />
                       </div>
@@ -137,19 +161,23 @@ export function FajrSheetScreen() {
           }}</RemoteContent>
         </>}
       </>}</RemoteContent>
-      {asking && day && !correcting && (() => {
-        const removing = !!marks[asking.id], d = fmtDate(day)
+      {asking && day && !correcting && !marks[asking.id] && (
+        <ManualMarkDialog name={asking.name} day={day} onClose={() => setAsking(null)}
+          onMark={photo => { const id = asking.id; setAsking(null); toggle(id, photo) }} />
+      )}
+      {asking && day && !correcting && marks[asking.id] && (() => {
         return (
-          <Dialog title={t(removing ? 'confirm_unmark_title' : 'confirm_mark_title')} onClose={() => setAsking(null)} actions={<>
+          <Dialog title={t('confirm_unmark_title')} onClose={() => setAsking(null)} actions={<>
             <button class="btn text" onClick={() => setAsking(null)}>{t('cancel')}</button>
-            <button class={'btn text' + (removing ? ' danger' : '')} onClick={() => { const id = asking.id; setAsking(null); toggle(id) }}>
-              {t(removing ? 'remove_mark' : 'mark_present')}
-            </button>
-          </>}>{t(removing ? 'confirm_unmark' : 'confirm_mark', asking.name, d)}</Dialog>
+            <button class="btn text danger" onClick={() => { const id = asking.id; setAsking(null); toggle(id) }}>{t('remove_mark')}</button>
+          </>}>
+            <BigPhoto src={photos.value?.get(asking.id)} />
+            {t('confirm_unmark', asking.name, fmtDate(day))}
+          </Dialog>
         )
       })()}
       {asking && day && correcting && (
-        <FixRequestDialog name={asking.name} day={day} present={!marks[asking.id]} onClose={() => setAsking(null)}
+        <FixRequestDialog name={asking.name} day={day} present={!marks[asking.id]} photo={marks[asking.id] ? photos.value?.get(asking.id) : undefined} onClose={() => setAsking(null)}
           onSend={note => { const id = asking.id, present = !marks[id]; setAsking(null)
             act(async () => { await Repo.requestFix(id, day, present, note); toast(t('fix_sent')); fixes.reload() }, msg => toast(fixError(msg))) }} />
       )}
@@ -158,14 +186,17 @@ export function FajrSheetScreen() {
   )
 }
 
-/** Server codes from 014 → readable text. */
+const BigPhoto = ({ src }: { src?: string }) =>
+  src ? <img src={src} alt="" style={{ display: 'block', width: 160, height: 160, borderRadius: 16, margin: '0 auto 10px' }} /> : null
+
+/** Server codes from 014 / 015 → readable text. */
 function fixError(msg: string): string {
-  const code = ['OWN_REQUEST', 'ALREADY_PENDING', 'NO_CHANGE', 'NOT_PENDING', 'NOT_ALLOWED'].find(c => msg.includes(c))
+  const code = ['MARK_BLOCKED', 'OWN_REQUEST', 'ALREADY_PENDING', 'NO_CHANGE', 'NOT_PENDING', 'NOT_ALLOWED'].find(c => msg.includes(c))
   return code ? t(('fix_err_' + code.toLowerCase()) as Key) : msg
 }
 
 /** Ask for a correction (with a reason). It changes nothing until someone else approves it. */
-function FixRequestDialog({ name, day, present, onClose, onSend }: { name: string; day: string; present: boolean; onClose: () => void; onSend: (note: string) => void }) {
+function FixRequestDialog({ name, day, present, photo, onClose, onSend }: { name: string; day: string; present: boolean; photo?: string; onClose: () => void; onSend: (note: string) => void }) {
   const [note, setNote] = useState('')
   return (
     <Dialog title={t(present ? 'fix_ask_mark_title' : 'fix_ask_unmark_title')} icon={<Icon path={I.Edit} color="var(--fix)" />} onClose={onClose} actions={<>
@@ -173,6 +204,7 @@ function FixRequestDialog({ name, day, present, onClose, onSend }: { name: strin
       <button class="btn text" onClick={() => onSend(note)}>{t('fix_send')}</button>
     </>}>
       <div class="col gap10">
+        <BigPhoto src={photo} />
         <div>{t(present ? 'confirm_mark' : 'confirm_unmark', name, fmtDate(day))}</div>
         <Field value={note} onInput={setNote} label={t('fix_reason')} placeholder={t('fix_reason_hint')} multiline={2} maxLength={300} />
         <div class="body-s muted">{t('fix_needs_second')}</div>
@@ -222,16 +254,18 @@ function FixSummary({ f }: { f: FajrFix }) {
 // =====================================================================
 export function FixApprovalsScreen() {
   const data = useRemote(() => Repo.fajrFixList(null))
+  const blocked = useRemote(() => myBlocked(), [superAdmin.value])
+  const limited = (f: FajrFix) => !f.mine && (blocked.value?.has(f.member_id) ?? true)
   const [deciding, setDeciding] = useState<FajrFix | null>(null)
   return (
     <Screen title={t('fix_approvals')}>
       <div class="body-m muted">{t('fix_approvals_help')}</div>
       <RemoteContent remote={data}>{list => list.length === 0 ? <EmptyBox text={t('fix_none')} /> : <>
         {list.map(f => (
-          <Card key={f.id} onClick={() => setDeciding(f)} style={{ borderLeft: '4px solid var(--secondary)' }}>
+          <Card key={f.id} onClick={limited(f) ? undefined : () => setDeciding(f)} style={{ borderLeft: '4px solid var(--secondary)' }}>
             <FixSummary f={f} />
-            <div class="label-l" style={{ marginTop: 8, color: f.mine ? 'var(--muted)' : 'var(--fix)' }}>
-              {f.mine ? t('fix_own_wait') : t('fix_tap_to_decide')}
+            <div class="label-l" style={{ marginTop: 8, color: f.mine || limited(f) ? 'var(--muted)' : 'var(--fix)' }}>
+              {f.mine ? t('fix_own_wait') : !limited(f) ? t('fix_tap_to_decide') : blocked.value ? t('limit_ask_other') : ' '}
             </div>
           </Card>
         ))}

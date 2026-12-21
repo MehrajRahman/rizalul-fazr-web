@@ -4,10 +4,11 @@ import * as Repo from '../data/repo'
 import { memberNoLabel, serverCheck, type MemberSummary, type ServerCheck } from '../data/models'
 import { average, cosine, matchCode, MIN_BRIGHTNESS, MIN_SHARPNESS, oddPhotos, type DetectedFace } from '../face/engine'
 import { createAnalyzer, type FrameAnalyzer } from '../face/runtime'
-import { lateUntil, superAdmin } from '../data/store'
+import { lateUntil, myBlocked, superAdmin } from '../data/store'
 import { act, errorText, toast, useRemote } from '../lib/hooks'
 import { back } from '../lib/router'
 import { Dialog, Field, Meter, RemoteContent, Screen, SwitchRow } from '../ui/components'
+import { ManualMarkDialog } from '../ui/ManualPhoto'
 import * as I from '../ui/icons'
 import { Icon } from '../ui/icons'
 
@@ -128,7 +129,8 @@ export function FajrLiveScreen({ day }: { day: string }) {
   const [autoConfirm, setAutoConfirm] = useState(false)
   const [state, setStateRaw] = useState<LiveState>({ k: 'scan' })
   const [present, setPresent] = useState<Set<string>>(new Set())
-  const [searching, setSearching] = useState<{ code: Float32Array | null } | null>(null)
+  const [searching, setSearching] = useState<{ code: Float32Array | null; thumb?: string } | null>(null)
+  const [photoFor, setPhotoFor] = useState<MemberSummary | null>(null)      // picked by name without a scan: take a photo
   const [closed, setClosed] = useState(false)
   const enrolled = useRef(new Map<string, Float32Array[]>())
   const track = useRef<Float32Array[]>([])
@@ -142,8 +144,8 @@ export function FajrLiveScreen({ day }: { day: string }) {
   autoRef.current = autoConfirm
 
   const data = useRemote(async () => {
-    const [members, faces, already, win, late] = await Promise.all([
-      Repo.participants(), Repo.allFaces(), Repo.fajrOn(day).then(r => r.map(x => x.member_id)), Repo.fajrWindow(day).catch(() => null), lateUntil(day),
+    const [members, faces, already, win, late, blocked] = await Promise.all([
+      Repo.participants(), Repo.allFaces(), Repo.fajrOn(day).then(r => r.map(x => x.member_id)), Repo.fajrWindow(day).catch(() => null), lateUntil(day), myBlocked(),
     ])
     setPresent(new Set(already))
     const map = new Map<string, Float32Array[]>()
@@ -157,7 +159,7 @@ export function FajrLiveScreen({ day }: { day: string }) {
     const started = !!win && new Date() >= new Date(win.opens)
     const closes = started && late ? new Date(late) : win?.is_open ? new Date(win.closes) : null
     setClosed(closes == null || new Date() > closes)
-    return { members, byId: new Map(members.map(m => [m.id, m])), closes, normalCloses: win ? new Date(win.closes) : null }
+    return { members, blocked, byId: new Map(members.map(m => [m.id, m])), closes, normalCloses: win ? new Date(win.closes) : null }
   }, [day, superAdmin.value])
 
   // Close the camera when the Fajr window ends.
@@ -175,17 +177,20 @@ export function FajrLiveScreen({ day }: { day: string }) {
     return () => clearTimeout(h)
   }, [state])
 
-  /** Mark present, and (with consent) keep this face code so recognition improves. */
-  const confirm = (memberId: string, code: Float32Array | null) => {
+  /** Mark present, and (with consent) keep this face code so recognition improves.
+   *  [manual]: the name was picked by hand, not recognised → saved as a manual mark, with a tiny photo if there is one. */
+  const confirm = (memberId: string, code: Float32Array | null, manual?: { photo: string | null }) => {
     const d = data.value
     if (!d) return
     const m = d.byId.get(memberId)
     const name = m?.full_name ?? '—'
+    if (d.blocked.has(memberId)) { toast(t('limit_ask_other')); setState({ k: 'scan' }); return }
     if (presentRef.current.has(memberId)) { setState({ k: 'done', name, already: true }); return }
     setPresent(p => new Set(p).add(memberId))
     setState({ k: 'done', name, already: false })
     act(async () => {
-      await Repo.setFajr(memberId, day, true, 'face')
+      await Repo.setFajr(memberId, day, true, manual ? 'manual' : 'face')
+      if (manual?.photo) { try { await Repo.savePhoto(memberId, day, manual.photo) } catch { toast(t('photo_not_saved')) } }
       // Learn only from a clear match to this same person — never from a weak match or a name picked by search.
       const match = code ? matchCode(code, enrolled.current) : null
       if (code && match?.sure && match.memberId === memberId && m?.face_consent) {
@@ -207,7 +212,7 @@ export function FajrLiveScreen({ day }: { day: string }) {
     const m = matchCode(code, enrolled.current)
     if (m.memberId) {
       track.current = []
-      if (autoRef.current && m.sure && m.score >= AUTO_SCORE) confirm(m.memberId, code)
+      if (autoRef.current && !data.value?.blocked.has(m.memberId) && m.sure && m.score >= AUTO_SCORE) confirm(m.memberId, code)
       else setState({ k: 'proposal', memberId: m.memberId, score: m.score, sure: m.sure, code, thumb: face.thumb })
     } else if (track.current.length >= UNKNOWN_FRAMES) {
       track.current = []
@@ -226,7 +231,7 @@ export function FajrLiveScreen({ day }: { day: string }) {
       ) : <>
         {d.normalCloses && new Date() > d.normalCloses && <div class="banner" style={{ background: 'var(--secondary-c)' }}>{t('late_open')}</div>}
         {enrolled.current.size === 0 && <div class="banner" style={{ background: 'var(--secondary-c)' }}>{t('no_faces_enrolled')}</div>}
-        <CameraBox useFront={useFront} small={state.k !== 'scan'} onFace={onFace} />
+        {!photoFor && <CameraBox useFront={useFront} small={state.k !== 'scan'} onFace={onFace} />}
         {state.k === 'scan' && <div class="tc muted">{t('live_looking')}</div>}
         {state.k === 'proposal' && (() => {
           const m = d.byId.get(state.memberId)
@@ -242,9 +247,10 @@ export function FajrLiveScreen({ day }: { day: string }) {
                 </div>
               </div>
               {present.has(state.memberId) && <div class="secondary" style={{ marginTop: 8 }}>{t('already_marked_today')}</div>}
+              {d.blocked.has(state.memberId) && <div class="semibold" style={{ marginTop: 8, color: 'var(--error)' }}>{t('limit_ask_other')}</div>}
               <div class="row gap8" style={{ marginTop: 10 }}>
-                <button class="btn big grow" onClick={() => confirm(state.memberId, state.code)}><Icon path={I.Check} />{t('confirm')}</button>
-                <button class="btn outlined big grow" onClick={() => setSearching({ code: state.code })}><Icon path={I.Close} />{t('wrong_person')}</button>
+                <button class="btn big grow" disabled={d.blocked.has(state.memberId)} onClick={() => confirm(state.memberId, state.code)}><Icon path={I.Check} />{t('confirm')}</button>
+                <button class="btn outlined big grow" onClick={() => setSearching({ code: state.code, thumb: state.thumb })}><Icon path={I.Close} />{t('wrong_person')}</button>
               </div>
               <div class="tc"><button class="btn text" onClick={() => setState({ k: 'scan' })}>{t('skip')}</button></div>
             </div>
@@ -258,7 +264,7 @@ export function FajrLiveScreen({ day }: { day: string }) {
               <span class="semibold" style={{ color: 'var(--error)' }}>{t('live_unknown')}</span>
             </div>
             <div class="row gap8" style={{ marginTop: 10 }}>
-              <button class="btn grow" onClick={() => setSearching({ code: state.code })}><Icon path={I.Search} />{t('search_and_mark')}</button>
+              <button class="btn grow" onClick={() => setSearching({ code: state.code, thumb: state.thumb })}><Icon path={I.Search} />{t('search_and_mark')}</button>
               <button class="btn outlined grow" onClick={() => setState({ k: 'scan' })}>{t('skip')}</button>
             </div>
           </div>
@@ -276,9 +282,18 @@ export function FajrLiveScreen({ day }: { day: string }) {
         <SwitchRow label={t('auto_confirm')} help={t('auto_confirm_help')} checked={autoConfirm} onChange={setAutoConfirm} />
         <div class="body-s muted">{t('live_tip')}</div>
         {searching && (
-          <MemberSearchDialog members={d.members} present={present}
-            onPick={m => { const code = searching.code; setSearching(null); confirm(m.id, code) }}
+          <MemberSearchDialog members={d.members} present={present} blocked={d.blocked}
+            onPick={m => {
+              const { code, thumb } = searching
+              setSearching(null)
+              if (thumb || present.has(m.id)) confirm(m.id, code, { photo: thumb ?? null })
+              else setPhotoFor(m)
+            }}
             onDismiss={() => { setSearching(null); setState({ k: 'scan' }) }} />
+        )}
+        {photoFor && (
+          <ManualMarkDialog name={photoFor.full_name} day={day} onClose={() => setPhotoFor(null)}
+            onMark={photo => { const m = photoFor; setPhotoFor(null); confirm(m.id, null, { photo }) }} />
         )}
       </>}</RemoteContent>
     </Screen>
@@ -286,8 +301,8 @@ export function FajrLiveScreen({ day }: { day: string }) {
 }
 
 /** Find a member by name, number, family code, phone, parent's phone or email. */
-export function MemberSearchDialog({ members, present, onPick, onDismiss }: {
-  members: MemberSummary[]; present: Set<string>; onPick: (m: MemberSummary) => void; onDismiss: () => void
+export function MemberSearchDialog({ members, present, blocked, onPick, onDismiss }: {
+  members: MemberSummary[]; present: Set<string>; blocked?: Set<string>; onPick: (m: MemberSummary) => void; onDismiss: () => void
 }) {
   const [q, setQ] = useState('')
   const s = q.trim(), sl = s.toLowerCase(), digits = q.replace(/\D/g, '')
@@ -303,10 +318,11 @@ export function MemberSearchDialog({ members, present, onPick, onDismiss }: {
       <Field value={q} onInput={setQ} placeholder={t('search_hint')} autoFocus />
       <div class="col" style={{ maxHeight: '50vh', overflowY: 'auto', marginTop: 8 }}>
         {shown.map(m => (
-          <button class="list-row" onClick={() => onPick(m)} key={m.id}>
+          <button class="list-row" disabled={blocked?.has(m.id)} style={blocked?.has(m.id) ? { opacity: 0.6 } : undefined} onClick={() => onPick(m)} key={m.id}>
             <span class="grow col" style={{ textAlign: 'start' }}>
               <span class="semibold clamp2">{m.full_name}</span>
               <span class="body-s muted">{[memberNoLabel(m.member_no), m.age != null ? t('age_n', m.age) : null, m.guardian_phone ?? m.phone].filter(Boolean).join(' · ')}</span>
+              {blocked?.has(m.id) && <span class="label-s" style={{ color: 'var(--error)' }}>{t('limit_ask_other')}</span>}
             </span>
             {present.has(m.id) && <Icon path={I.CheckCircle} color="var(--primary)" />}
           </button>

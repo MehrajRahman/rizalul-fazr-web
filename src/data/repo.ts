@@ -153,6 +153,20 @@ export async function setFajr(memberId: string, day: string, present: boolean, m
     await q(supa.from('fajr').delete().eq('member_id', memberId).eq('day', day))
   }
 }
+/** The tiny photo of a manual mark I just made (016). Kept 24 hours. */
+export const savePhoto = (memberId: string, day: string, image: string) =>
+  rpc<void>('fajr_photo_save', { p_member: memberId, p_day: day, p_image: image })
+/** Photos of [day] younger than 24 hours, for special organizers + super admin. Empty before 016. */
+export async function fajrPhotos(day: string): Promise<Map<string, string>> {
+  try { return new Map((await rpc<{ member_id: string; image: string }[]>('fajr_photo_list', { p_day: day })).map(p => [p.member_id, p.image])) }
+  catch { return new Map() }
+}
+/** Who may not mark whom (015). Super admin: all; others: only their own. Empty before 015. */
+export async function markBlocks(): Promise<M.MarkBlock[]> {
+  try { return await rpc<M.MarkBlock[]>('mark_block_list') } catch { return [] }
+}
+export const setMarkBlock = (organizerId: string, memberId: string, blocked: boolean) =>
+  rpc<void>('set_mark_block', { p_organizer: organizerId, p_member: memberId, p_blocked: blocked })
 export async function fajrMarks(day: string): Promise<M.FajrMark[]> {
   try { return await rpc<M.FajrMark[]>('fajr_marks', { p_day: day }) }
   catch { return (await fajrOn(day)).map(r => ({ member_id: r.member_id, day, method: r.method })) }   // before 008
