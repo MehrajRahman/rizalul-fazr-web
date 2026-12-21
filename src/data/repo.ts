@@ -136,6 +136,16 @@ export async function deleteIlm(id: string) { await q(supa.from('ilm').delete().
 export const localToday = () => rpc<string>('local_today')
 export const fajrStats = (memberId: string | null = null) => rpc<M.FajrStats>('fajr_stats', { p_member: memberId })
 export const fajrOn = (day: string) => q<M.FajrRow[]>(supa.from('fajr').select('member_id,day,method').eq('day', day))
+/** Every attendance mark from [day] on (organizers). Read in pages: the server returns at most 1000 rows at a time. */
+export async function fajrSince(day: string): Promise<{ member_id: string; day: string }[]> {
+  const all: { member_id: string; day: string }[] = [], size = 1000
+  for (;;) {
+    const rows = await q<{ member_id: string; day: string }[]>(supa.from('fajr').select('member_id,day').gte('day', day)
+      .order('day', { ascending: true }).order('member_id', { ascending: true }).range(all.length, all.length + size - 1))
+    all.push(...rows)
+    if (rows.length < size) return all
+  }
+}
 export async function setFajr(memberId: string, day: string, present: boolean, method = 'manual') {
   if (present) {
     await q(supa.from('fajr').upsert({ member_id: memberId, day, method, marked_by: uid }, { onConflict: 'member_id,day' }))

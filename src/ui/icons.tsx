@@ -15,7 +15,7 @@ export {
   mdiPencil as Edit, mdiPhone as Call, mdiPin as PushPin, mdiPlus as Add, mdiPodium as Leaderboard,
   mdiSchool as School, mdiShieldAccount as AdminPanelSettings, mdiTimerSand as HourglassEmpty,
   mdiTranslate as Translate, mdiTrophy as EmojiEvents, mdiVideo as Videocam, mdiWeatherSunsetUp as WbTwilight,
-  mdiWhatsapp as Share, mdiChevronLeft as ChevronLeft, mdiRefresh as Refresh,
+  mdiWhatsapp as Share, mdiChevronLeft as ChevronLeft, mdiRefresh as Refresh, mdiDownload as Download,
 } from '@mdi/js'
 
 export function Icon({ path, size = 24, color, class: cls, title }: { path: string; size?: number; color?: string; class?: string; title?: string }) {

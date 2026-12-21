@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'preact/hooks'
 import { num, t } from '../i18n'
 import * as Repo from '../data/repo'
-import type { FamilyStatus, LeaderRow } from '../data/models'
-import { useRemote } from '../lib/hooks'
+import { memberNoLabel, type FamilyStatus, type LeaderRow } from '../data/models'
+import { poster } from '../data/store'
+import { act, toast, useRemote } from '../lib/hooks'
 import { back } from '../lib/router'
 import { Prefs } from '../lib/prefs'
 import { Card, Chip, ChipRow, DawnHeader, EmptyBox, Field, Meter, RemoteContent, Screen } from '../ui/components'
@@ -70,6 +71,7 @@ export function LeaderboardScreen() {
         const me = ranked.find(r => r.is_me)
         return (
           <div class="col gap10 p16">
+            {poster.value && <StreakPdfButton />}
             {units.length > 1 && (
               <ChipRow>
                 <Chip selected={!unit} onClick={() => setUnit(null)}>{t('lb_everyone')}</Chip>
@@ -89,6 +91,39 @@ export function LeaderboardScreen() {
         )
       }}</RemoteContent>
     </div>
+  )
+}
+
+const PDF_UNDER_AGE = 25
+const PDF_FROM = '2026-12-12'      // the PDF ignores attendance before this day; the leaderboard still counts it
+
+/** Special organizers + super admin: everyone under 25 with a running streak, as a PDF. */
+function StreakPdfButton() {
+  const [busy, setBusy] = useState(false)
+  const download = async () => {
+    setBusy(true)
+    await act(async () => {
+      const [marks, people, day, pdf] = await Promise.all([Repo.fajrSince(PDF_FROM), Repo.memberSummary(), Repo.localToday(), import('../lib/streakPdf')])
+      const counts = pdf.countStreaks(marks, day)
+      const running = people.filter(p => p.is_active).map(p => ({ ...p, ...(counts.get(p.id) ?? { streak: 0, total: 0 }) })).filter(p => p.streak > 0)
+        .sort((a, b) => b.streak - a.streak || b.total - a.total || a.full_name.localeCompare(b.full_name))
+      const noAge = running.filter(p => p.age == null).length
+      const rows = running.filter(p => p.age != null && p.age < PDF_UNDER_AGE)
+        .map(p => ({ name: p.full_name, no: memberNoLabel(p.member_no) ?? '', streak: p.streak, total: p.total }))
+      if (rows.length === 0) { toast(t('streak_pdf_none')); return }
+      await pdf.saveFile(await pdf.streakPdf(rows, PDF_FROM, day))
+      if (noAge > 0) toast(t('streak_pdf_no_age', noAge))
+    })
+    setBusy(false)
+  }
+  return (
+    <button class="navrow" onClick={download} disabled={busy}>
+      <span class="navrow-icon">{busy ? <span class="spinner small" /> : <Icon path={I.Download} size={22} />}</span>
+      <span class="grow col">
+        <span class="title-s">{t('streak_pdf')}</span>
+        <span class="muted body-s">{t('streak_pdf_help')}</span>
+      </span>
+    </button>
   )
 }
 
