@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import { lang, num, t, type Key } from '../i18n'
 import * as Repo from '../data/repo'
 import { memberNoLabel, usrahName, type Campaign, type FajrFix, type FajrMark } from '../data/models'
-import { lateUntil, myBlocked, poster, profile, superAdmin, usrah } from '../data/store'
+import { blockedText, lateUntil, myBlocked, poster, profile, superAdmin, usrah } from '../data/store'
 import { act, toast, useNow, useRemote } from '../lib/hooks'
 import { back, navigate, R } from '../lib/router'
 import { addDays, fmtD, fmtDate, fmtDateTime, fmtTime, fmtTimeD, isoDay, parseDay } from '../lib/time'
@@ -147,7 +147,7 @@ export function FajrSheetScreen() {
                             : mk && <span class={'label-s ' + (mk.method === 'face' ? 'primary' : 'manual-text')}>
                                 {[(mk.method === 'face' ? '◉ ' + t('sheet_face') : '✋ ' + t('sheet_manual')), t('marked_by_at', mk.marked_by_name ?? '—', mk.marked_at ? fmtTime(mk.marked_at) : '—'),
                                   poster.value && photos.value && mk.method !== 'face' && recent && !photo ? t('photo_none') : null].filter(Boolean).join(' · ')}</span>}
-                          {limited && <span class="label-s" style={{ color: 'var(--error)' }}>{t('limit_ask_other')}</span>}
+                          {limited && <span class="label-s" style={{ color: 'var(--error)' }}>{blockedText(m.id)}</span>}
                         </div>
                         {photo && <img class="sheet-photo" src={photo} alt="" />}
                         {(m.face_count ?? 0) > 0 && <Icon path={I.Face} size={18} color="var(--outline)" />}
@@ -265,7 +265,7 @@ export function FixApprovalsScreen() {
           <Card key={f.id} onClick={limited(f) ? undefined : () => setDeciding(f)} style={{ borderLeft: '4px solid var(--secondary)' }}>
             <FixSummary f={f} />
             <div class="label-l" style={{ marginTop: 8, color: f.mine || limited(f) ? 'var(--muted)' : 'var(--fix)' }}>
-              {f.mine ? t('fix_own_wait') : !limited(f) ? t('fix_tap_to_decide') : blocked.value ? t('limit_ask_other') : ' '}
+              {f.mine ? t('fix_own_wait') : !limited(f) ? t('fix_tap_to_decide') : blocked.value ? blockedText(f.member_id) : ' '}
             </div>
           </Card>
         ))}

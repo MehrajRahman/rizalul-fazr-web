@@ -4,7 +4,7 @@ import * as Repo from '../data/repo'
 import { memberNoLabel, serverCheck, type MemberSummary, type ServerCheck } from '../data/models'
 import { average, cosine, matchCode, MIN_BRIGHTNESS, MIN_SHARPNESS, oddPhotos, type DetectedFace } from '../face/engine'
 import { createAnalyzer, type FrameAnalyzer } from '../face/runtime'
-import { lateUntil, myBlocked, superAdmin } from '../data/store'
+import { blockedText, lateUntil, myBlocked, superAdmin } from '../data/store'
 import { act, errorText, toast, useRemote } from '../lib/hooks'
 import { back } from '../lib/router'
 import { Dialog, Field, Meter, RemoteContent, Screen, SwitchRow } from '../ui/components'
@@ -184,7 +184,7 @@ export function FajrLiveScreen({ day }: { day: string }) {
     if (!d) return
     const m = d.byId.get(memberId)
     const name = m?.full_name ?? '—'
-    if (d.blocked.has(memberId)) { toast(t('limit_ask_other')); setState({ k: 'scan' }); return }
+    if (d.blocked.has(memberId)) { toast(blockedText(memberId)); setState({ k: 'scan' }); return }
     if (presentRef.current.has(memberId)) { setState({ k: 'done', name, already: true }); return }
     setPresent(p => new Set(p).add(memberId))
     setState({ k: 'done', name, already: false })
@@ -247,7 +247,7 @@ export function FajrLiveScreen({ day }: { day: string }) {
                 </div>
               </div>
               {present.has(state.memberId) && <div class="secondary" style={{ marginTop: 8 }}>{t('already_marked_today')}</div>}
-              {d.blocked.has(state.memberId) && <div class="semibold" style={{ marginTop: 8, color: 'var(--error)' }}>{t('limit_ask_other')}</div>}
+              {d.blocked.has(state.memberId) && <div class="semibold" style={{ marginTop: 8, color: 'var(--error)' }}>{blockedText(state.memberId)}</div>}
               <div class="row gap8" style={{ marginTop: 10 }}>
                 <button class="btn big grow" disabled={d.blocked.has(state.memberId)} onClick={() => confirm(state.memberId, state.code)}><Icon path={I.Check} />{t('confirm')}</button>
                 <button class="btn outlined big grow" onClick={() => setSearching({ code: state.code, thumb: state.thumb })}><Icon path={I.Close} />{t('wrong_person')}</button>
@@ -322,7 +322,7 @@ export function MemberSearchDialog({ members, present, blocked, onPick, onDismis
             <span class="grow col" style={{ textAlign: 'start' }}>
               <span class="semibold clamp2">{m.full_name}</span>
               <span class="body-s muted">{[memberNoLabel(m.member_no), m.age != null ? t('age_n', m.age) : null, m.guardian_phone ?? m.phone].filter(Boolean).join(' · ')}</span>
-              {blocked?.has(m.id) && <span class="label-s" style={{ color: 'var(--error)' }}>{t('limit_ask_other')}</span>}
+              {blocked?.has(m.id) && <span class="label-s" style={{ color: 'var(--error)' }}>{blockedText(m.id)}</span>}
             </span>
             {present.has(m.id) && <Icon path={I.CheckCircle} color="var(--primary)" />}
           </button>

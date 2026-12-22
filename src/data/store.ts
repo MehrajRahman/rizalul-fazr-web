@@ -1,5 +1,6 @@
 // The signed-in member's profile and the group list for the whole app (AppViewModel on Android).
 import { computed, signal } from '@preact/signals'
+import { t } from '../i18n'
 import type { Profile, Usrah } from './models'
 import { canPost, isStaff, isSuper } from './models'
 import * as Repo from './repo'
@@ -18,9 +19,16 @@ export const superAdmin = computed(() => isSuper(profile.value))
 /** Until when I can still mark [day] after closing time. Only the super admin can; null for everyone else. */
 export const lateUntil = (day: string) => (superAdmin.value ? Repo.fajrLateUntil(day) : Promise.resolve(null))
 
-/** Participants I may not mark (set by the super admin, e.g. my relatives). The database enforces it too. */
-export const myBlocked = async (): Promise<Set<string>> =>
-  superAdmin.value ? new Set() : new Set((await Repo.markBlocks()).filter(b => b.organizer_id === profile.value?.id).map(b => b.member_id))
+/** Participants I may not mark: myself (everyone, even the super admin) and people the super admin chose,
+ *  e.g. my relatives. The database enforces it too (015, 017). */
+export async function myBlocked(): Promise<Set<string>> {
+  const me = profile.value?.id
+  const set = new Set(superAdmin.value ? [] : (await Repo.markBlocks()).filter(b => b.organizer_id === me).map(b => b.member_id))
+  if (me) set.add(me)
+  return set
+}
+/** Why I cannot mark this person. */
+export const blockedText = (memberId: string) => t(memberId === profile.value?.id ? 'limit_self' : 'limit_ask_other')
 
 export async function refresh() {
   loadError.value = null

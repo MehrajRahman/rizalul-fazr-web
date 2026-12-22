@@ -103,7 +103,8 @@ export const WEB_EN = {
   limit_add: 'Add a limit',
   limit_cannot: 'Cannot mark: {1}',
   limit_ask_other: 'You cannot mark this person. Ask another organizer.',
-  fix_err_mark_blocked: 'You cannot mark this person. Ask another organizer.',
+  fix_err_mark_blocked: 'You cannot mark this person (yourself or a relative). Ask another organizer.',
+  limit_self: 'This is you: another organizer must mark you.',
   log_mark_block: '{1} stopped {2} from marking {3}',
   log_mark_unblock: '{1} allowed {2} to mark {3} again',
 } as const
@@ -212,7 +213,8 @@ export const WEB_BN: Partial<Record<keyof typeof WEB_EN, string>> = {
   limit_add: 'সীমা যোগ করুন',
   limit_cannot: 'হাজিরা দিতে পারবেন না: {1}',
   limit_ask_other: 'আপনি এই ব্যক্তির হাজিরা দিতে পারবেন না। অন্য সংগঠককে বলুন।',
-  fix_err_mark_blocked: 'আপনি এই ব্যক্তির হাজিরা দিতে পারবেন না। অন্য সংগঠককে বলুন।',
+  fix_err_mark_blocked: 'আপনি এই ব্যক্তির হাজিরা দিতে পারবেন না (নিজে বা আত্মীয়)। অন্য সংগঠককে বলুন।',
+  limit_self: 'এটি আপনি: অন্য একজন সংগঠক আপনার হাজিরা দেবেন।',
   log_mark_block: '{1} {3}-এর হাজিরা দেওয়া থেকে {2}-কে বন্ধ করেছেন',
   log_mark_unblock: '{1} {3}-এর হাজিরা দিতে {2}-কে আবার অনুমতি দিয়েছেন',
 }
